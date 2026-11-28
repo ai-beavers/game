@@ -94,6 +94,10 @@ _Avoid_: amulet, necklace, trinket, item
 The row of six slots at the bottom of the screen. The first shows what the beaver carries (a stick) or nothing, the others the goods in the backpack with their counts. Selecting a good's slot (keys 1 to 6, the d-pad's left and right, a tap) brings it out of the backpack into the beaver's left paw; selecting the first slot or the same one again puts it back. A good in the paw still counts in the backpack.
 _Avoid_: inventory, toolbar, quickbar
 
+**Coin counter**:
+The coin and the count of the player's coins right beside the hotbar, hidden until their first coin is in the backpack and shown from then on, also at none.
+_Avoid_: wallet, purse, money display
+
 **Shop**:
 The small disco-like hut in the clearing with the sign HOUSE OF AI in front; inside it is a café where the shopkeeper sells outfits, lets the beaver pick its class, and other creatures work at laptops.
 _Avoid_: store, House of AI (that is only its sign), disco, trading post (that is the stall where sticks buy goods)

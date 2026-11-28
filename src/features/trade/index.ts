@@ -113,6 +113,7 @@ export const create: CreateFeature = (game) => {
    *  backpack. t s since the sale. */
   let sale: { mesh: Mesh; from: Vector3; to: Vector3; t: number; coins: number; done: boolean } | undefined;
   let coinsComing = 0; // coins of a sale counted in the ledger, not yet in the backpack: the counter waits for them
+  let hadCoin = ledger.coins !== undefined; // a coin was ever in the backpack: the counter is shown, also at none
   type Flight = { mesh: TransformNode; spot: number; from: Vector3; turn: Quaternion; scale: Vector3; to: ReturnType<typeof post.pileSlot>; t: number; bought: boolean };
   const flights: Flight[] = [];
   const actor: Actor = {
@@ -195,6 +196,7 @@ export const create: CreateFeature = (game) => {
     if (!sale || sale.done) return;
     sale.done = true;
     coinsComing = Math.max(0, coinsComing - sale.coins);
+    hadCoin = true;
     events.emit("coinsChanged", { coins: ledger.coins ?? 0 });
   };
 
@@ -298,7 +300,7 @@ export const create: CreateFeature = (game) => {
       const shown = goods();
       bar.show(Array.from({ length: SLOTS }, (_, i): SlotView => i === 0 ? { icon: player.carrying ? "stick" : undefined }
         : { icon: shown[i - 1], count: shown[i - 1] ? counted(shown[i - 1]!) : undefined }), selected());
-      counter.show(ledger.coins === undefined ? undefined : ledger.coins - coinsComing);
+      counter.show(hadCoin ? (ledger.coins ?? 0) - coinsComing : undefined);
     },
   };
 };

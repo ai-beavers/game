@@ -11,6 +11,7 @@ import type { TextBlock } from "@babylonjs/gui/2D/controls/textBlock.js";
 import type { Stage } from "../../engine.ts";
 import { box, hudLayout, onViewport, Overlay } from "../hud/overlay.ts";
 import { FONT, PANEL, PAPER } from "../hud/style.ts";
+import { barCorner } from "./hotbar.ts";
 
 // A small copper coin stamped with a beaver's broad tail, its rim a darker copper.
 const COIN = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
@@ -27,7 +28,7 @@ export function createCoinCounter(stage: Stage) {
   onViewport(stage, () => {
     overlay.clear();
     const l = hudLayout(stage), at = l.coins, k = l.slot / 64;
-    overlay.rect("coins-panel", at, PANEL, Math.round(18 * k));
+    overlay.rect("coins-panel", at, PANEL, barCorner(l.slot));
     const side = Math.round(at.h * 0.48), inset = Math.round((at.h - side) / 2);
     const icon = overlay.put(new Image("coins-icon", COIN), box(at.x + Math.round(inset * 0.6), at.y + inset, side, side));
     icon.stretch = Image.STRETCH_UNIFORM;
