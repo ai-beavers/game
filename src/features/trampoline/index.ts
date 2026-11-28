@@ -96,7 +96,8 @@ export const create: CreateFeature = (game) => {
       standing = grounded && onMat(feet, ground);
       top = Math.max(top, feet.y - ground - TOP);
       const bounce = stepMat(state, dt, { feet: feet.y, grounded, onMat: standing, jump: !!player.input.jump });
-      if (!bounce) return;
+      // Busy with an action the player takes no bounce (Player.bounce): no boing, no bounce counted then.
+      if (!bounce || player.motion.action !== "none") return;
       player.bounce(bounce.rise);
       bounces++;
       top = 0;
