@@ -28,6 +28,7 @@ export const PLAYED: Record<SoundName, { bus: Bus; at: number; amount: number; s
   stepShore: { bus: "steps", at: CAMERA, amount: 0.3, seconds: 1 },
   stepWater: { bus: "steps", at: CAMERA, amount: 0.3, seconds: 1.2 },
   jump: { bus: "sfx", at: CAMERA, amount: 1, seconds: 1.2 },
+  boing: { bus: "sfx", at: CAMERA, amount: 0.6, seconds: 1.2 },
   land: { bus: "sfx", at: CAMERA, amount: 0.5, seconds: 1.4 },
   splash: { bus: "sfx", at: CAMERA, amount: 0.7, seconds: 2.5 },
   slap: { bus: "sfx", at: CAMERA, amount: 1, seconds: 2.5 },
