@@ -65,6 +65,8 @@ export interface Layout {
   card: Box; map?: Box; status: Box; legend: Box; fps: Box;
   /** The hotbar under the prompt: HOTBAR square slots `slot` px wide, `gap` apart, `pad` inside its edge. */
   hotbar: Box; slot: number;
+  /** The coin counter (src/features/trade): a coin and its count, right beside the hotbar, as high as it. */
+  coins: Box;
   /** The stamina bar (src/features/stamina), a thin row just above the hotbar, under the prompt. */
   stamina: Box;
   chat: Box; chatRow: Box; log: Box;
@@ -124,12 +126,15 @@ export function layout(w: number, h: number, inset: Inset, { touch, live }: { to
   const slot = Math.round(u * (compact ? 2.6 : 3.2)), slotGap = Math.round(u * 0.35);
   const hotbarW = HOTBAR * slot + (HOTBAR + 1) * slotGap, hotbarH = slot + 2 * slotGap;
   const promptH = Math.round(u * 1.15 * 1.3 + pad * 1.6), hintsH = Math.round(u * 1.3 * (compact ? 1 : 2) + pad * 1.2), breathH = 48;
+  const coinsW = Math.round(slot * (compact ? 1.2 : 1.5)), coinsGap = Math.max(2, Math.round(gap / 3));
   const lo = live ? L : L + chatW + gap, hi = thumbs ? thumbs.x - gap : R, least = Math.max(u * 18, hotbarW);
   const centred = 2 * Math.min(w / 2 - lo, hi - w / 2), beside = centred < least && hi - lo >= least, roomy = centred >= least || beside;
   const centreBottom = roomy ? B : chatRow.y - gap;
   const bottomW = centred >= least ? Math.min(u * 36, centred) : beside ? hi - lo : R - L;
   const colX = beside ? lo : (w - bottomW) / 2;
   const hotbar = box(Math.round(colX + (bottomW - hotbarW) / 2), centreBottom - hotbarH, hotbarW, hotbarH);
+  const onRight = hotbar.x + hotbarW + coinsGap + coinsW <= (thumbs ? thumbs.x - coinsGap : R); // else on its left, where the chat or the thumbs leave no room
+  const coins = box(onRight ? hotbar.x + hotbarW + coinsGap : hotbar.x - coinsGap - coinsW, hotbar.y, coinsW, hotbarH);
   const staminaH = compact ? 6 : Math.max(7, Math.round(u * 0.6)), staminaW = Math.round(hotbarW * 0.6);
   const near = Math.max(2, Math.round(gap / 3)); // the thin bar keeps a third of a gap to each side: a small screen has little room
   const stamina = box(Math.round(hotbar.x + (hotbarW - staminaW) / 2), hotbar.y - near - staminaH, staminaW, staminaH);
@@ -148,7 +153,7 @@ export function layout(w: number, h: number, inset: Inset, { touch, live }: { to
   const log = box(L, logBottom - logH, chatW, logH);
   const chat = box(L, Math.min(log.y, chatRow.y), chatW, live ? 0 : chatBottom - Math.min(log.y, chatRow.y));
   return {
-    u, small, gap, pad, compact, pause, player, goals, caption, race, toast, card, map, status, legend, fps, hotbar, slot, stamina, chat, chatRow, log, breath, hints, prompt, speech, touch: thumbs,
+    u, small, gap, pad, compact, pause, player, goals, caption, race, toast, card, map, status, legend, fps, hotbar, slot, coins, stamina, chat, chatRow, log, breath, hints, prompt, speech, touch: thumbs,
     middle: { top: middleTop, bottom: speech.y - gap },
   };
 }
@@ -164,7 +169,7 @@ export const fitType = (type: number, across: number, chars: number) =>
  *  grow into, the map's and the caption's what they take. */
 export function homes(l: Layout): [string, Box][] {
   const all: [string, Box | undefined][] = [["pause", l.pause], ["player", l.player], ["goals", { ...l.goals, h: Math.min(l.goals.h, l.u * TRACKER) }], ["caption", l.caption], ["race", l.race], ["toast", l.toast],
-    ["map card", l.card], ["fps", l.fps], ["hotbar", l.hotbar], ["stamina", l.stamina], ["chat row", l.chatRow], ["log", l.log], ["breath and speech", l.speech], ["hints", l.hints],
+    ["map card", l.card], ["fps", l.fps], ["hotbar", l.hotbar], ["coins", l.coins], ["stamina", l.stamina], ["chat row", l.chatRow], ["log", l.log], ["breath and speech", l.speech], ["hints", l.hints],
     ["prompt", l.prompt], ["touch", l.touch]];
   return all.filter((e): e is [string, Box] => !!e[1] && e[1].w > 0 && e[1].h > 0);
 }

@@ -20,6 +20,8 @@ import { SLOTS } from "./hold.ts";
 const PICKED = "rgba(242,165,58,0.2)";
 /** The design's sizes at a 64 px slot: corners, the icon, the number and the count. */
 const SIZE = { bar: 18, slot: 12, icon: 28, number: 11, count: 12 };
+/** The bar's corner, px, for slots `slot` px wide: the coin counter beside it (coins.ts) rounds its own the same. */
+export const barCorner = (slot: number) => Math.round(SIZE.bar * slot / 64);
 
 /** What a slot shows: an icon ("stick" or a good's id) and a count; empty: nothing. */
 export interface SlotView { icon?: string; count?: number }
@@ -64,7 +66,7 @@ export function createHotbar(stage: Stage, select: (n: number) => void) {
     overlay.clear();
     const l = hudLayout(stage), at = l.hotbar, side = l.slot, k = side / 64;
     const pad = Math.round((at.h - side) / 2), gap = (at.w - 2 * pad - SLOTS * side) / (SLOTS - 1);
-    overlay.rect("hotbar-bar", at, PANEL, Math.round(SIZE.bar * k));
+    overlay.rect("hotbar-bar", at, PANEL, barCorner(side));
     slots = Array.from({ length: SLOTS }, (_, i) => {
       const r = box(Math.round(at.x + pad + i * (side + gap)), at.y + pad, side, side), n = i + 1;
       const back = overlay.rect(`hotbar-slot-${n}`, r, SLOT.back, Math.round(SIZE.slot * k));
