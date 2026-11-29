@@ -1,20 +1,17 @@
 // Levels: a stick built into the dam (or onto the lodge) earns one Experience, and the player card shows it: the bar's
 // "x / y XP" one further, or the next level ("LV n") with the bar empty again. Played as a player would; the expected
-// numbers come from the shop's rules (levelOf), the card's text from the screen. A beaver with a Class wears it on the
-// badge ("LV n · Swimmer"): the Class is saved, so a page that loaded again during "Pick a class" (net: a reload)
-// still has one here, and the card is expected with it.
+// text comes from the shop's rules (cardOf), the card's text from the screen. A beaver with a Class wears it on the
+// badge ("LV n · Swimmer"): the Class is saved, so a page the net loaded again during "Pick a class" still has one
+// here, and the card is expected with it.
 import { LODGE, SLOTS } from "../../build/rules.ts";
-import { beaverClass, levelOf, type ShopState } from "../../shop/rules.ts";
+import { cardOf, type ShopState } from "../../shop/rules.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 export const levels = (kit: Kit): Station[] => {
   const { until, expect, hudText, needBuild, buildUpTo } = kit;
   const card = () => `${hudText("player-level")} · ${hudText("player-xp")}`;
-  const reads = (s: ShopState, earned: number) => {
-    const l = levelOf(earned), kind = beaverClass(s.class)?.name;
-    return `LV ${l.level}${kind ? ` · ${kind}` : ""} · ${l.into} / ${l.need} XP`;
-  };
+  const reads = (s: ShopState, earned: number) => { const c = cardOf({ ...s, earned }); return `${c.badge} · ${c.xp}`; };
   return [
     ["Earn Experience", async () => {
       const shop = (window as { shop?: { state: ShopState } }).shop ?? skip("no shop feature");

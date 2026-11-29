@@ -1,7 +1,7 @@
 // The Shop's rules as a player meets them: Experience earned by building, Outfits bought with it and worn, and what
 // comes back on the next visit.
 import { expect, test } from "bun:test";
-import { buy, choose, CLASSES, classEffect, DEFAULT, earn, levelOf, load, NO_CLASS, OUTFITS, wear } from "./rules.ts";
+import { buy, cardOf, choose, CLASSES, classEffect, DEFAULT, earn, levelOf, load, NO_CLASS, OUTFITS, wear } from "./rules.ts";
 
 const price = (id: string) => OUTFITS.find((o) => o.id === id)!.price;
 
@@ -93,6 +93,12 @@ test("levels: 20 Experience to level 2, then 10 more for each level after", () =
   expect(levelOf(50)).toEqual({ level: 3, into: 0, need: 40 });
   expect(levelOf(-3)).toEqual({ level: 1, into: 0, need: 20 });
   expect(levelOf(1000).level).toBe(13); // a long season of building: 20 + 30 + … + 130 = 900
+});
+
+test("the player card: the level, the Class on the badge when there is one, and the Experience into the level", () => {
+  const s = load(null);
+  expect(cardOf({ ...s, earned: 25 })).toEqual({ badge: "LV 2", xp: "5 / 30 XP" });
+  expect(cardOf({ ...s, earned: 101, class: "swimmer" })).toEqual({ badge: "LV 4 · Swimmer", xp: "11 / 50 XP" });
 });
 
 test("the catalogue: the default for free and four Outfits for 10, 25, 50 and 75", () => {

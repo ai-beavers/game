@@ -12,7 +12,7 @@ import { SHIRT_CREAM, type RGB } from "../../contracts.ts";
 import type { Stage } from "../../engine.ts";
 import { box, GOLD, hudLayout, measure, onViewport, Overlay, PANEL } from "../hud/overlay.ts";
 import { BROWN, GLOW, INK, PAPER, QUIET, TRACK } from "../hud/style.ts";
-import { beaverClass, CLASSES, levelOf, NO_CLASS, OUTFITS, type ClassId, type Outfit, type OutfitId, type ShopState } from "./rules.ts";
+import { beaverClass, cardOf, CLASSES, levelOf, NO_CLASS, OUTFITS, type ClassId, type Outfit, type OutfitId, type ShopState } from "./rules.ts";
 
 const PRINT = Color3.FromHexString(SHIRT_CREAM); // which the Outfit's colour tints
 const swatch = (c: RGB, base = Color3.White()) => new Color3(c[0] * base.r, c[1] * base.g, c[2] * base.b).toHexString();
@@ -52,10 +52,10 @@ export function shopHud(stage: Stage, actions: { buy(id: OutfitId): void; wear(i
     return {
       back, xp,
       set(s: ShopState, who: string) {
-        const l = levelOf(s.earned), kind = beaverClass(s.class)?.name, say = `${who}|${l.level}|${l.into}|${kind}`;
+        const l = levelOf(s.earned), card = cardOf(s), say = `${who}|${card.badge}|${card.xp}`;
         if (say === said) return;
         said = say;
-        name.text = who; level.text = `LV ${l.level}${kind ? ` · ${kind}` : ""}`; xp.text = `${l.into} / ${l.need} XP`;
+        name.text = who; level.text = card.badge; xp.text = card.xp;
         // The badge right after the name, the name cut short where both would not fit.
         const badgeW = Math.ceil(measure(level.text, badgeSize, "900")) + Math.round(badgeSize * 1.1);
         const nameW = Math.min(Math.ceil(measure(who, nameSize, "800")) + 2, inner - badgeW - gap);
