@@ -22,9 +22,11 @@ export const hud = (kit: Kit): Station[] => {
       // The map is drawn anew only when what it shows changes (MapDisplay.paint): a beaver standing still costs no
       // picture of it. So the map is first let go quiet (up to 4 s, as far as other beavers and drifting sticks allow),
       // then the player turns the camera, and that turn must reach the screen.
-      for (let seen = disc.draws, still = 0, t = 0; still < 1 && t < 4;) { const dt = await frame(); t += dt; still = disc.draws === seen ? still+dt : 0; seen = disc.draws; }
+      for (let seen = disc.draws, quietFor = 0, t = 0; quietFor < 1 && t < 4;) { // s
+        const dt = await frame(); t += dt; quietFor = disc.draws === seen ? quietFor+dt : 0; seen = disc.draws;
+      }
       const width = disc._currentMeasure.width, previous = disc.draws;
-      player.camera.yaw += 0.6;
+      player.camera.turn(0.6, 0); // rad, far over the 0.05 rad the map tells apart
       await until(() => disc.draws>previous,3,"Babylon did not draw the map");
       expect(!north()?.isVisible,"north marker on small map");
       key("KeyM");
