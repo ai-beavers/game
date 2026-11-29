@@ -58,12 +58,12 @@ export const runOnAllFours = (kit: Kit): Station[] => {
       const ground = (p: Vector3) => new Vector3(p.x, world.heightAt(p.x, p.z) + 0.5, p.z);
       /** Nothing solid (a trunk, a rock, the ground of a hill) on the straight line from a to b, half a metre up, nor
        *  within the beaver's width of it lower down (a low rock or stump beside the line). */
-      const width = ball(stage.scene, RADIUS), low = new Vector3(0, -0.2, 0);
+      const sweep = ball(stage.scene, RADIUS), low = new Vector3(0, -0.2, 0); // the beaver-wide ball; 0.2 m below the line
       const clear = (a: Vector3, b: Vector3) => {
         const from = ground(a), d = ground(b).subtract(from), length = d.length();
         if (length < 0.2) return true;
         const dir = d.scale(1 / length);
-        return !stage.physics.ray(from, dir, length, GROUND | SOLID | HEAVY) && !stage.physics.cast(width, Quaternion.Identity(), from.add(low), dir, length, SOLID);
+        return !stage.physics.ray(from, dir, length, GROUND | SOLID | HEAVY) && !stage.physics.cast(sweep, Quaternion.Identity(), from.add(low), dir, length, SOLID);
       };
       // The loose boxes a beaver shoves along as it goes (the building site's crates; logs). A crate stands 0.5 m high,
       // under that line: a way straight through the site once shoved one along to the shop, before the Calendar
@@ -73,7 +73,7 @@ export const runOnAllFours = (kit: Kit): Station[] => {
       const free = (a: Vector3, b: Vector3) => shoved.every((body) => {
         const p = body.transformNode.position, half = body.shape!.getBoundingBox().extendSize;
         const dx = b.x - a.x, dz = b.z - a.z, t = Scalar.Clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-        return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) > RADIUS + Math.hypot(half.x, half.z) + 0.2;
+        return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) > RADIUS + Math.hypot(half.x, half.z) + 0.2; // m
       });
       const plan = (t: number) => {
         const tree = world.trees![t]!, side = (a: number) => tree.place.add(along(a).scale(tree.radius + 0.35));
@@ -96,9 +96,11 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         return undefined;
       };
       const trees = standingTrees(needBuild());
-      if (!trees.length) skip("no tree left standing");
-      const chosen = trees.map(plan).find((p) => !!p);
-      width.dispose();
+      let chosen: ReturnType<typeof plan>;
+      try {
+        if (!trees.length) skip("no tree left standing");
+        chosen = trees.map(plan).find((p) => !!p);
+      } finally { sweep.dispose(); }
       const { i, side, heading, stand, far, via } = chosen ?? skip(`no standing tree with a clear, dry way to it past the crates and a run beside it (${trees.join(", ")})`);
       // Round the trunk from there until E would gnaw (a mushroom there, E would eat it); the side that worked first next time.
       let best = 0;
