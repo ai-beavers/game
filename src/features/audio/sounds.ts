@@ -143,6 +143,20 @@ const RECIPES = {
     tone(ctx, out, t, { freq: 100, to: 60, decay: 0.06, peak: 0.25 });
     tone(ctx, out, t, { at: 0.01, type: "triangle", freq: 330, to: 470, attack: 0.02, decay: 0.08, peak: 0.07 });
   },
+  /** The Trampoline's mat: a soft thud into it and the springs' twang, a sine that wobbles up, longer and lower with
+   *  amount (how high it sends the beaver). */
+  boing(ctx, out, t, amount) {
+    const v = rand(0.95, 1.05), length = 0.22 + amount * 0.18;
+    tone(ctx, out, t, { freq: 90, to: 50, decay: 0.08, peak: 0.18 });
+    const osc = ctx.createOscillator(), wobble = ctx.createOscillator(), depth = ctx.createGain(), { gain, start, end } = envelope(ctx, { attack: 0.01, decay: length, peak: 0.22 }, t);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime((150 - amount * 30) * v, start);
+    osc.frequency.exponentialRampToValueAtTime((420 - amount * 80) * v, start + length);
+    wobble.frequency.value = 22; depth.gain.value = 18;
+    wobble.connect(depth).connect(osc.frequency);
+    osc.connect(gain).connect(out);
+    for (const o of [osc, wobble]) { o.start(start); o.stop(end); }
+  },
   /** Touch down: a body thump and grass, bigger with amount (how hard it fell). */
   land(ctx, out, t, amount) {
     tone(ctx, out, t, { freq: 85, to: 40, decay: 0.12 + amount * 0.1, peak: 0.2 + amount * 0.2 });

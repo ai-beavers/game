@@ -96,6 +96,8 @@ export const create: CreateFeature = (game) => {
     play(kind === "water" ? "stepWater" : kind === "shore" ? "stepShore" : "stepGrass", place, hard, "steps");
   });
   events.on("jump", ({ place }) => play("jump", place));
+  // The Trampoline's mat springing the beaver back up: higher bounces, a bigger boing (src/features/trampoline).
+  events.on("bounce", ({ place, rise }) => play("boing", place, clamp(rise / 2)));
   events.on("land", ({ place, speed }) => {
     play("land", place, clamp(speed / 7));
     if (ground(place.x, place.z) === "water") play("stepWater", place, 1, "steps");

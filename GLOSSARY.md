@@ -220,6 +220,10 @@ _Avoid_: gallop, sprint, dash
 A second, smaller jump the beaver makes once while already in the air, with the same button as a jump. It comes back when the beaver lands or reaches the water. It takes the beaver a little higher than one jump, but never over a wall that keeps it out, like the shop's.
 _Avoid_: air jump, flip, hop
 
+**Trampoline**:
+A round trampoline in the meadow east of the spawn. Its mat is too high to step onto, so the beaver gets on with a jump. Every landing on the mat sends the beaver back up: on its own a little lower each time until it stands still, and higher each time while the jump button is held or pressed as it lands, up to about 2 m.
+_Avoid_: bouncer, jumping mat
+
 **Stamina**:
 How long the beaver can keep running on land. It drains while the beaver runs, and when it is gone the beaver can only walk until a third of it has come back. It comes back whenever the beaver is not running, three times as fast while it gnaws a tree, eating its wood. Swimming, crawling and paddling never use it. Each player has their own, for the visit only.
 _Avoid_: energy, endurance, sprint meter, breath

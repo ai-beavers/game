@@ -19,6 +19,9 @@ export interface GameEvents {
   jump: { place: Vector3 };
   /** Touches down; speed is how fast it fell, m/s. */
   land: { place: Vector3; speed: number };
+  /** The Trampoline's mat springs the local beaver back up (src/features/trampoline): rise, m over the mat; pushed:
+   *  Space pushed into the mat as it landed. */
+  bounce: { place: Vector3; rise: number; pushed: boolean };
   /** Starts to float, and stands on the ground again. */
   enterWater: { place: Vector3; speed: number };
   leaveWater: { place: Vector3 };
