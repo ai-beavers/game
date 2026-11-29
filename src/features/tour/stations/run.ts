@@ -3,10 +3,12 @@
 //
 // Run till tired: running takes stamina (src/player/stamina.ts). Run long enough and the beaver is tired and walks,
 // Shift held or not; gnawing a tree brings it back faster than resting; the stamina bar shows only while it is not full.
-import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { Scalar } from "@babylonjs/core/Maths/math.scalar.js";
 import { WALK_SPEED } from "../../../contracts.ts";
 import { GNAW_RATE, REST_TIME } from "../../../player/stamina.ts";
-import { GROUND, HEAVY, SOLID } from "../../../physics.ts";
+import { GROUND, HEAVY, PhysicsShapeType, SOLID, ball, isEnabled } from "../../../physics.ts";
+import { RADIUS } from "../../../player/index.ts";
 import { skip } from "../kit.ts";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import type { Kit } from "../kit.ts";
@@ -48,34 +50,56 @@ export const runOnAllFours = (kit: Kit): Station[] => {
     }, "Around the clearing"],
     ["Run till tired", async () => {
       if (player.afloat) await walkTo(world.spawn.x, world.spawn.z, { arrived: () => !player.afloat, limit: 40 });
-      // A standing tree near the building site with no other beaver at it (Bots gnaw there too), with a way to it in a
-      // straight line, and a run out from it towards where the beaver came from and back, all on dry land.
+      // A standing tree near the building site with no other beaver at it (Bots gnaw there too), a run out from it and
+      // back on dry land, and a way to that in a straight line, past what stands and the boxes the beaver would shove.
       const others = () => [...((window as { net?: { remotes: Map<number, { node: TransformNode }> } }).net?.remotes.values() ?? [])]
         .filter((r) => r.node.isEnabled()).map((r) => r.node.position);
       const along = (a: number) => new Vector3(Math.sin(a), 0, Math.cos(a));
       const ground = (p: Vector3) => new Vector3(p.x, world.heightAt(p.x, p.z) + 0.5, p.z);
-      /** Nothing solid (a trunk, a rock, the ground of a hill) on the straight line from a to b, half a metre up. */
+      /** Nothing solid (a trunk, a rock, the ground of a hill) on the straight line from a to b, half a metre up, nor
+       *  within the beaver's width of it lower down (a low rock or stump beside the line). */
+      const width = ball(stage.scene, RADIUS), low = new Vector3(0, -0.2, 0);
       const clear = (a: Vector3, b: Vector3) => {
         const from = ground(a), d = ground(b).subtract(from), length = d.length();
-        return length < 0.2 || !stage.physics.ray(from, d.scale(1 / length), length, GROUND | SOLID | HEAVY);
+        if (length < 0.2) return true;
+        const dir = d.scale(1 / length);
+        return !stage.physics.ray(from, dir, length, GROUND | SOLID | HEAVY) && !stage.physics.cast(width, Quaternion.Identity(), from.add(low), dir, length, SOLID);
       };
+      // The loose boxes a beaver shoves along as it goes (the building site's crates; logs). A crate stands 0.5 m high,
+      // under that line: a way straight through the site once shoved one along to the shop, before the Calendar
+      // board's far end, where it stood in the beaver's way for the station "Read the calendar".
+      const shoved = [...stage.bound.values()].filter((b) => b.shape?.type === PhysicsShapeType.BOX && isEnabled(b) && !world.sticks.some((s) => s.body === b));
+      /** No such box within a beaver's width (and a little) of the straight way from a to b. */
+      const free = (a: Vector3, b: Vector3) => shoved.every((body) => {
+        const p = body.transformNode.position, half = body.shape!.getBoundingBox().extendSize;
+        const dx = b.x - a.x, dz = b.z - a.z, t = Scalar.Clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+        return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) > RADIUS + Math.hypot(half.x, half.z) + 0.2;
+      });
       const plan = (t: number) => {
         const tree = world.trees![t]!, side = (a: number) => tree.place.add(along(a).scale(tree.radius + 0.35));
         if (others().some((o) => Math.hypot(o.x - tree.place.x, o.z - tree.place.z) < 3)) return undefined;
         const towards = Math.atan2(player.feet.x - tree.place.x, player.feet.z - tree.place.z);
-        for (const k of [0, 1, -1, 2, -2]) {
+        // The lanes round the trunk, nearest the way it came first; to the lane's near end straight, or else by its far
+        // end, round what stands or lies between.
+        const lanes = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((k) => {
           const heading = towards + k * Math.PI / 6, stand = side(heading), far = stand.add(along(heading).scale(LEG));
           const dry = [0, 0.25, 0.5, 0.75, 1].every((f) => {
             const p = stand.add(along(heading).scale(LEG * f));
             return world.heightAt(p.x, p.z) > world.waterLevel + 0.2;
           });
-          if (dry && clear(stand, far) && clear(player.feet, stand)) return { i: t, side, heading, stand, far };
-        }
+          return { k, heading, stand, far, ok: dry && clear(stand, far) && free(stand, far) };
+        }).filter((l) => l.ok);
+        const direct = lanes.find((l) => Math.abs(l.k) <= 2 && clear(player.feet, l.stand) && free(player.feet, l.stand));
+        if (direct) return { i: t, side, heading: direct.heading, stand: direct.stand, far: direct.far, via: undefined };
+        const round = lanes.find((l) => clear(player.feet, l.far) && free(player.feet, l.far));
+        if (round) return { i: t, side, heading: round.heading, stand: round.stand, far: round.far, via: round.far };
         return undefined;
       };
       const trees = standingTrees(needBuild());
       if (!trees.length) skip("no tree left standing");
-      const { i, side, heading, stand, far } = trees.map(plan).find((p) => !!p) ?? skip(`no standing tree with a clear, dry way to it and a run beside it (${trees.join(", ")})`);
+      const chosen = trees.map(plan).find((p) => !!p);
+      width.dispose();
+      const { i, side, heading, stand, far, via } = chosen ?? skip(`no standing tree with a clear, dry way to it past the crates and a run beside it (${trees.join(", ")})`);
       // Round the trunk from there until E would gnaw (a mushroom there, E would eat it); the side that worked first next time.
       let best = 0;
       const toTree = async () => {
@@ -87,6 +111,8 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         }
         expect(false, `went round tree ${i}, E would never gnaw it (E would: ${player.offer()?.action ?? "nothing"})`);
       };
+      // By the lane's far end, when that is the way round: a point on the way, near enough, as toTree's tries are.
+      if (via) await walkTo(via.x, via.z, { near: 1, limit: 20 }).catch(() => {});
       await toTree();
       // Shift held, out and back, until it is tired.
       for (let leg = 0; !player.tired; leg++) {
