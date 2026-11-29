@@ -21,7 +21,7 @@
 // Debug, for bun shot --eval (window.build): build.at(i) stands at tree i facing it · build.fell(i) · build.split(i)
 // · build.fill(n) puts n sticks into the dam (past 30: onto the lodge, past 40: into the cache) · build.age(i, s) makes
 // tree i's wood gone s seconds longer ago (regrowth sooner) · build.toSite() stands at the dam with a stick in hand ·
-// build.toCache() swims on the pond over the food cache · build.reset()
+// build.toCache() swims on the pond over the food cache · build.gnaws the tree E would gnaw here (undefined: none) · build.reset()
 // loads the page again (alone: a fresh world; with a server: the server's again) · build.state · build.trees() lists
 // them by distance. age changes only this page's copy: the server lets a tree grow back early in the tour's world only.
 import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector.js";
@@ -411,6 +411,7 @@ export const create: CreateFeature = (game) => {
         player.camera.yaw = face + Math.PI;
       },
       trees: () => world.trees!.map((t, i) => ({ i, d: +Math.hypot(t.place.x - feet.x, t.place.z - feet.z).toFixed(1), r: +measure(t).radius.toFixed(2), trunk: +measure(t).trunk.toFixed(1), ...state.trees[i] })).sort((a, b) => a.d - b.d),
+      get gnaws() { return gnawTarget()?.tree; },
       reset() { location.reload(); },
       dam,
       views,

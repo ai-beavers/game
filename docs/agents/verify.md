@@ -53,4 +53,5 @@ A station proves a behavior the way a player meets it: it gives the same input a
 
 - A station starts settled at the spawn, on land, with free hands. It must pass alone and in the whole tour.
 - A station that cannot apply right now (wrong hour, feature missing) skips itself with a reason; see how "Deer at dusk" does it.
+- A station that fails now and then on the host but not here: play it with `&slow=150` (README.md), as on a loaded machine. A check made once a picture misses what lasts less than a fast picture there (0.4 s of the game).
 - Changing what an existing station checks is part of the change only when the task changes that behavior.
