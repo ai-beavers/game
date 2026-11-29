@@ -253,6 +253,8 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     try {
       // The Bite while it deepens, shallow and then deep: drawn, outwards, its rims over the bark's clip, the bark
       // around it whole and opaque (also with the Clear view fading the leaves in the way).
+      // shortcut: with long pictures (?slow=150) the deep Bite may first be seen at depth 1.00, the moment before the
+      // fall, and fails there (fresh wood inwards, a gap at its rims); upgrade when the Bite's geometry at full depth is fixed.
       for (const [depth, name] of BITES) {
         await until(() => falls() || (build()?.views.get(i)?.biteReport().depth ?? 0) >= depth, 15, `gnawed tree ${i} for 15 s, its Bite never got ${name}`);
         expect(!falls(), `tree ${i} fell before its Bite was seen ${name}`);
