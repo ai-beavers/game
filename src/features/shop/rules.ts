@@ -6,6 +6,7 @@
 //   buy(state, "moss")                                true: paid and worn; false: owned already, or too dear
 //   wear(state, "classic")                            true: now worn; false: not owned
 //   levelOf(state.earned)                             { level: 2, into: 5, need: 30 }: the player card's LV and bar
+//   cardOf(state)                                     { badge: "LV 2 · Swimmer", xp: "5 / 30 XP" }: the card's text
 //   choose(state, "gnawer")                           true: the beaver's class now (free, any time); false: no such class
 //   classEffect(state)                                { biteTime: 0.4, swimSpeed: 0.5 }: what the class makes better
 //   lampNight(sky.dark)                               0 … 1: how far into the night the shop's lights glow
@@ -65,6 +66,13 @@ export function levelOf(earned: number) {
   let level = 1, into = Math.max(0, Math.floor(earned));
   while (into >= toNext(level)) into -= toNext(level++);
   return { level, into, need: toNext(level) };
+}
+
+/** The player card's text: the badge (the level, and the Class when there is one) and the line under the bar.
+ *  cardOf({ ...state, earned: 25, class: "swimmer" }) → { badge: "LV 2 · Swimmer", xp: "5 / 30 XP" }. */
+export function cardOf(s: ShopState) {
+  const l = levelOf(s.earned), kind = beaverClass(s.class)?.name;
+  return { badge: `LV ${l.level}${kind ? ` · ${kind}` : ""}`, xp: `${l.into} / ${l.need} XP` };
 }
 
 const known = (id: unknown): id is OutfitId => OUTFITS.some((o) => o.id === id);
