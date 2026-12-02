@@ -3,6 +3,7 @@
 //
 // Run till tired: running takes stamina (src/player/stamina.ts). Run long enough and the beaver is tired and walks,
 // Shift held or not; gnawing a tree brings it back faster than resting; the stamina bar shows only while it is not full.
+// Its bites add up round after round: when its own fell the tree, it gnaws that tree into wood.
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { Scalar } from "@babylonjs/core/Maths/math.scalar.js";
 import { WALK_SPEED } from "../../../contracts.ts";

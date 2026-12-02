@@ -4,7 +4,8 @@
 // its mouth ahead over the brow and its tail fin up behind, and off again for the hat. Played through input as a person would; only the Experience to pay with is
 // given to the tour's own saved game (building enough sticks first is too slow for the fast tour).
 // Pick a class: at the same counter, Swimmer, then a swim across the pond timed; Gnawer, then a tree gnawed down with
-// its bites timed and counted; then back to no class.
+// its bites timed and counted and gnawed into wood (left lying, it would block a neighbour's foot for good); then back
+// to no class.
 // The Calendar board beside it: walk up the path to it, read the week it shows with Build Fridays and the House of AI
 // events the tour gives it (as a test it plays without the network; live, the real ones), and find it solid over its
 // whole width.
