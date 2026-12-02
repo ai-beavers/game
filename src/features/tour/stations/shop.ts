@@ -4,7 +4,8 @@
 // its mouth ahead over the brow and its tail fin up behind, and off again for the hat. Played through input as a person would; only the Experience to pay with is
 // given to the tour's own saved game (building enough sticks first is too slow for the fast tour).
 // Pick a class: at the same counter, Swimmer, then a swim across the pond timed; Gnawer, then a tree gnawed down with
-// its bites timed and counted; then back to no class.
+// its bites timed and counted and gnawed into wood (left lying, it would block a neighbour's foot for good); then back
+// to no class.
 // The Calendar board beside it: walk up the path to it, read the week it shows with Build Fridays and the House of AI
 // events the tour gives it (as a test it plays without the network; live, the real ones), and find it solid over its
 // whole width.
@@ -39,7 +40,7 @@ interface ShopDebug {
 const same = (a: Look, b: Look) => (a.headwear ?? "felt") === (b.headwear ?? "felt") && [...a.shirt, ...a.hat].every((v, i) => Math.abs(v - [...b.shirt, ...b.hat][i]!) < 1e-3);
 
 export const shopping = (kit: Kit): Station[] => {
-  const { beaver, player, world, game, want, live, frame, wait, until, walkTo, reach, tap, key, expect, hudText, pond, clear, needBuild, standingTrees, fell } = kit;
+  const { beaver, player, world, game, want, live, frame, wait, until, walkTo, reach, tap, key, expect, hudText, pond, clear, needBuild, standingTrees, fell, split } = kit;
   const panel = () => document.querySelector<HTMLDialogElement>("dialog#shop-panel");
   const button = (label: string) => panel()?.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`) ?? null;
   // The Experience there is to spend, as the Shopkeeper's panel shows it (the player card shows the level instead).
@@ -273,6 +274,9 @@ export const shopping = (kit: Kit): Station[] => {
         expect(bites.length === need, `tree ${tree} fell after ${bites.length} bites, it takes ${need} as without a class`);
         const gnawer = beaverClass("gnawer")!.biteTime, each = (bites.at(-1)! - bites[0]!) / (bites.length - 1);
         expect(Math.abs(each - gnawer) < 0.06, `a Gnawer bites every ${each.toFixed(2)} s, not about ${gnawer} (no class: ${BITE_TIME})`);
+        // And into wood, as a player would use it: left lying, it lies for good where it fell (from the shop's side, across
+        // the foot of a neighbour), and the dam work's beaver cannot get to that one.
+        await split(tree);
 
         // And back to no class: the card shows only the level, the beaver swims and bites as every beaver.
         await toCounter(shop);
