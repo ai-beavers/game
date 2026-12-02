@@ -14,6 +14,7 @@ import "@babylonjs/loaders/glTF/2.0/Extensions/KHR_materials_specular.js";
 import "@babylonjs/loaders/glTF/2.0/Extensions/EXT_texture_webp.js"; // the textures of both glb files (tools/blender)
 import "@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization.js"; // their normals, uvs, weights as integers
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder.js";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder.js";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
 import { ExtrudeShape } from "@babylonjs/core/Meshes/Builders/shapeBuilder.js";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer.js";
@@ -167,6 +168,87 @@ function makeHood(scene: Scene, head: TransformNode) {
   return { hood, colourShell };
 }
 
+// The fish hat, worn in the hat's place: a soft cloth fish like the pond's roach (src/features/life/shapes.ts, matched
+// by eye: this is cloth, not an animal) lying lengthwise on the crown, its slightly open mouth over the brow, an eye on
+// each side, small fins, and its tail fin standing up behind the back of the head. One mesh with its colours in the
+// vertices, like the hat; the body takes the look's hat colour (darker along the back, paler down the sides, as a
+// roach is), the fins (orange-red), the lips, the mouth and the eyes keep their own. In the head bone's space, sized
+// like the hood from the coat (the crown 0.19 m up, the eyes at z 0.085), narrower than the skull.
+const FISH_FIN = new Color3(0.62, 0.17, 0.06), FISH_LIP = new Color3(0.42, 0.16, 0.1), FISH_MOUTH = new Color3(0.09, 0.03, 0.03);
+const FISH_EYE = new Color3(0.8, 0.78, 0.66), FISH_PUPIL = new Color3(0.02, 0.02, 0.02);
+const FISH_AT = new Vector3(0, 0.222, 0.0), FISH_SIZE = new Vector3(0.032, 0.04, 0.12); // the body's centre and radii, m
+const FISH_CURL = 0.035; // m the body's rear curls up towards the tail
+// The tail fin's side, [m ahead, m up] from the tail's root: a forked fin rising up and back, its upper lobe the tallest.
+const TAIL_SIDE: [number, number][] = [[0.012, 0.012], [-0.02, 0.05], [-0.045, 0.1], [-0.054, 0.096], [-0.03, 0.042], [-0.075, 0.012], [-0.068, -0.004], [0.012, -0.012]];
+const TAIL_THICK = 0.008; // m
+
+function makeFishHat(scene: Scene, head: TransformNode) {
+  const ellipsoid = (name: string, radii: Vector3, at: Vector3, turn: Vector3, colour: Color3, segments = 8) => {
+    const m = CreateSphere(name, { diameter: 2, segments }, scene);
+    m.bakeTransformIntoVertices(Matrix.Scaling(radii.x, radii.y, radii.z).multiply(Matrix.RotationYawPitchRoll(turn.y, turn.x, turn.z)).multiply(Matrix.Translation(at.x, at.y, at.z)));
+    return paint(m, colour);
+  };
+  // The body: a unit sphere tapered towards the tail, a little fuller ahead, its rear curled up; shaded by its normals.
+  const body = CreateSphere("fish hat body", { diameter: 2, segments: 14 }, scene);
+  const p = body.getVerticesData(VertexBuffer.PositionKind)!;
+  for (let i = 0; i < p.length; i += 3) {
+    const z = p[i + 2]!, t = z < 0 ? 1 + z * 0.6 : 1 - z * z * 0.2;
+    p[i] = p[i]! * t * FISH_SIZE.x + FISH_AT.x;
+    p[i + 1] = p[i + 1]! * t * FISH_SIZE.y + FISH_AT.y + (z < 0 ? FISH_CURL * z * z : 0);
+    p[i + 2] = z * FISH_SIZE.z + FISH_AT.z;
+  }
+  body.updateVerticesData(VertexBuffer.PositionKind, p);
+  body.createNormals(false);
+  const normals = body.getVerticesData(VertexBuffer.NormalKind)!;
+  const shade = Array.from({ length: body.getTotalVertices() }, (_, i) => { const ny = normals[i * 3 + 1]!; return ny > 0 ? 1 - 0.45 * ny : 1 + 0.6 * -ny; });
+  paint(body, Color3.White()); // until a look gives it its colour: the Fish's olive-silver is owned by the shop's rules
+  const front = FISH_AT.z + FISH_SIZE.z, rear = FISH_AT.z - FISH_SIZE.z;
+  // The mouth at the front, slightly open: lips round a dark hollow.
+  const lips = CreateTorus("fish hat lips", { diameter: 0.026, thickness: 0.009, tessellation: 12 }, scene);
+  lips.bakeTransformIntoVertices(Matrix.Scaling(1, 1, 0.8).multiply(Matrix.RotationX(Math.PI / 2)).multiply(Matrix.Translation(0, FISH_AT.y - 0.004, front - 0.004)));
+  paint(lips, FISH_LIP);
+  const mouth = ellipsoid("fish hat mouth", new Vector3(0.011, 0.009, 0.004), new Vector3(0, FISH_AT.y - 0.004, front - 0.002), Vector3.Zero(), FISH_MOUTH);
+  // An eye each side behind the mouth: a pale ring round a dark pupil.
+  const eyes = [-1, 1].flatMap((side) => [
+    ellipsoid("fish hat eye", new Vector3(0.006, 0.011, 0.011), new Vector3(side * 0.024, FISH_AT.y + 0.01, FISH_AT.z + 0.075), Vector3.Zero(), FISH_EYE),
+    ellipsoid("fish hat pupil", new Vector3(0.004, 0.006, 0.006), new Vector3(side * 0.0285, FISH_AT.y + 0.01, FISH_AT.z + 0.076), Vector3.Zero(), FISH_PUPIL),
+  ]);
+  // Small fins: one along the back, a pectoral each side behind the eyes, a pelvic pair underneath.
+  const fins = [
+    ellipsoid("fish hat dorsal", new Vector3(0.003, 0.018, 0.03), new Vector3(0, FISH_AT.y + FISH_SIZE.y + 0.004, FISH_AT.z - 0.01), new Vector3(0.35, 0, 0), FISH_FIN),
+    ...[-1, 1].map((side) => ellipsoid("fish hat pectoral", new Vector3(0.018, 0.003, 0.012), new Vector3(side * 0.033, FISH_AT.y - 0.016, FISH_AT.z + 0.035), new Vector3(0, side * 0.6, side * -0.5), FISH_FIN)),
+    ...[-1, 1].map((side) => ellipsoid("fish hat pelvic", new Vector3(0.01, 0.003, 0.012), new Vector3(side * 0.018, FISH_AT.y - 0.03, FISH_AT.z - 0.03), new Vector3(0, side * 0.5, side * -0.7), FISH_FIN)),
+  ];
+  // The tail fin, forked and standing up behind the head, at the end of the curled-up rear.
+  const tail = ExtrudeShape("fish hat tail", {
+    shape: TAIL_SIDE.map(([ahead, up]) => new Vector3(ahead, up, 0)),
+    path: [new Vector3(0, 0, -TAIL_THICK / 2), new Vector3(0, 0, TAIL_THICK / 2)], cap: Mesh.CAP_ALL, closeShape: true,
+  }, scene);
+  tail.bakeTransformIntoVertices(Matrix.RotationY(-Math.PI / 2).multiply(Matrix.Translation(0, FISH_AT.y + FISH_CURL * 0.92, rear + 0.01))); // the shape's ahead to the head's +z
+  paint(tail, FISH_FIN);
+  const bodyVertices = body.getTotalVertices();
+  const fish = Mesh.MergeMeshes([body, lips, mouth, ...eyes, ...fins, tail], true)!;
+  fish.name = "fish hat";
+  const cloth = new PBRMaterial("fish hat cloth", scene);
+  cloth.albedoColor = Color3.White(); // times the vertex colours
+  cloth.metallic = 0;
+  cloth.roughness = 0.85;
+  fish.material = cloth;
+  fish.parent = head;
+  fish.isPickable = false;
+  fish.receiveShadows = true; // and so it throws them, as every part of the beaver does (src/light.ts)
+  fish.onDisposeObservable.addOnce(() => cloth.dispose());
+  // The body's vertices come first in the merged mesh: those take the look's colour, shaded.
+  const colours = Float32Array.from(fish.getVerticesData(VertexBuffer.ColorKind)!);
+  fish.setVerticesData(VertexBuffer.ColorKind, colours, true); // updatable from here on
+  const colourBody = (c: RGB) => {
+    for (let i = 0; i < bodyVertices; i++) colours.set(c.map((v) => Math.min(1, v * shade[i]!)), i * 4);
+    fish.updateVerticesData(VertexBuffer.ColorKind, colours);
+  };
+  fish.setEnabled(false); // every beaver starts in its hat
+  return { fish, colourBody };
+}
+
 export const loadBeaver: LoadBeaver = async (scene) => {
   const [asset, print] = await Promise.all([ImportMeshAsync(beaverGlb, scene, { pluginExtension: ".glb" }), shirtTexture(scene)]);
   for (const group of asset.animationGroups) { group.stop(); group.dispose(); }
@@ -185,11 +267,17 @@ export const loadBeaver: LoadBeaver = async (scene) => {
   for (const part of asset.meshes) part.receiveShadows = !/^(eye|glint|nose|nostril|whisker|brow|claw)$/.test(part.material?.name ?? "");
   const { hat, colourFelt } = makeHat(scene, nodes.get("head")!);
   const { hood, colourShell } = makeHood(scene, nodes.get("head")!);
+  const { fish, colourBody } = makeFishHat(scene, nodes.get("head")!);
   const printed = shirtMat.albedoColor.clone();
-  const copy = (l: Look): Look => ({ shirt: [...l.shirt], hat: [...l.hat], hood: !!l.hood });
+  const copy = (l: Look): Look => ({ shirt: [...l.shirt], hat: [...l.hat], headwear: l.headwear ?? "felt" });
   let look = copy(DEFAULT_LOOK), headwear = true;
-  // The headwear switch (beaver.hat) and the look together: the hood or the felt hat, never both; neither with it off.
-  const wearHeadwear = () => { hat.setEnabled(headwear && !look.hood); hood.setEnabled(headwear && !!look.hood); };
+  // The headwear switch (beaver.hat) and the look together: exactly one of the felt hat, the hood and the fish hat;
+  // none with it off.
+  const wearHeadwear = () => {
+    hat.setEnabled(headwear && look.headwear === "felt");
+    hood.setEnabled(headwear && look.headwear === "hood");
+    fish.setEnabled(headwear && look.headwear === "fish");
+  };
   // Where the beaver sees from: the file's mark between its eyes, turned as the head bone is.
   const eyes = nodes.get("eyes")!;
   eyes.rotationQuaternion = Quaternion.Identity();
@@ -234,8 +322,7 @@ export const loadBeaver: LoadBeaver = async (scene) => {
     set look(next) {
       look = copy(next);
       shirtMat.albedoColor.set(printed.r * look.shirt[0], printed.g * look.shirt[1], printed.b * look.shirt[2]);
-      if (look.hood) colourShell(look.hat);
-      else colourFelt(look.hat);
+      ({ felt: colourFelt, hood: colourShell, fish: colourBody })[look.headwear!](look.hat);
       wearHeadwear();
     },
     get coat(): RGB { return [calm.r, calm.g, calm.b]; },
