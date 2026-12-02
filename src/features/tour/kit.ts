@@ -85,7 +85,9 @@ export interface Kit {
   /** m on the ground from the beaver's feet to x, z. */
   flat(x: number, z: number): number;
   walkTo(x: number, z: number, options?: { run?: number; near?: number; arrived?: () => boolean; limit?: number; hop?: boolean }): Promise<void>;
-  reach(action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop?: boolean): Promise<void>;
+  /** Walks to where(attempt) (up to three tries) until E offers `action`; with `text`, only that offer: walking past
+   *  another thing with the same action (the lightbulb's cord on the way to the canoe) does not stop it. */
+  reach(action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop?: boolean, text?: string): Promise<void>;
   /** The last of each event the tour counts. */
   last: Partial<GameEvents>;
   /** Throws why unless ok. */
@@ -200,14 +202,14 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
 
   /** Goes to what `where` points at until E would do `action` there. where is asked anew for every try (try 0, 1,
    *  2): a stick or a fallen trunk may have rolled on since. */
-  const reach = async (action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop = false, there = () => true) => {
-    const offers = () => player.offer()?.action === action && there();
+  const reach = async (action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop = false, text?: string, there = () => true) => {
+    const offers = () => { const o = player.offer(); return o?.action === action && (text === undefined || o.text === text) && there(); };
     let stuck = "";
     for (let attempt = 0; attempt < 3 && !offers(); attempt++) {
       const at = where(attempt);
       await walkTo(at.x, at.z, { near: 0.2, arrived: offers, limit: 15, hop: hop && attempt === 0 }).catch((e: Error) => { stuck = `; ${e.message}`; });
     }
-    expect(offers(), `could not get to where E would ${action} (E would: ${player.offer()?.action ?? "nothing"}${action === "gnaw" || action === "split" ? ` tree ${build()?.gnaws}` : ""}${stuck})`);
+    expect(offers(), `could not get to where E would ${text ? `"${text}"` : action} (E would: ${text ? `"${player.offer()?.text ?? "nothing"}"` : player.offer()?.action ?? "nothing"}${action === "gnaw" || action === "split" ? ` tree ${build()?.gnaws}` : ""}${stuck})`);
   };
 
   const rest = () => until(() => player.stamina >= 1, REST_TIME * 1.5, () => `stood ${REST_TIME * 1.5} s, its stamina came back only to ${player.stamina.toFixed(2)}`);
@@ -245,7 +247,7 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     const out = new Vector3(-tree.place.x, 0, -tree.place.z).normalize();
     const stand = tree.place.add(out.scale(tree.radius + 0.35));
     // Up to this tree, not the first one E would gnaw on the way (a neighbour a step behind it).
-    await reach("gnaw", (attempt) => attempt ? tree.place : stand, true, () => build()?.gnaws === i).catch((e: Error) => { throw new Error(`tree ${i}: ${e.message}`); });
+    await reach("gnaw", (attempt) => attempt ? tree.place : stand, true, undefined, () => build()?.gnaws === i).catch((e: Error) => { throw new Error(`tree ${i}: ${e.message}`); });
     // This tree's fall and landing only: another beaver in the tour's world (a player, the stream's copy of this page
     // playing the same tour) fells others meanwhile.
     const falls = treeAfter("treeFalls", i), lands = treeAfter("treeLands", i);
@@ -292,7 +294,7 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     await reach("split", (attempt) => {
       const { from, along } = b.views.get(i)?.trunkLine() ?? { from: world.trees![i]!.place, along: new Vector3() };
       return from.add(along.scale(attempt || Scalar.Clamp(Vector3.Dot(player.feet.subtract(from), along), 0.3, 2)));
-    }, true, () => b.gnaws === i);
+    }, true, undefined, () => b.gnaws === i);
     const splits = treeAfter("treeSplits", i);
     want.act = true;
     try { await until(splits, 10, "gnawed the lying tree for 10 s, still whole"); } finally { want.act = false; }
