@@ -65,6 +65,10 @@ export interface GameEvents {
    *  with E onto the ground beside it. */
   boardOn: { place: Vector3 };
   boardOff: { place: Vector3 };
+  /** From the plane feature (src/features/plane): the beaver's Plane began its flight from where it is parked (place:
+   *  its seat there), and landed there again with the beaver climbing out beside it (place: the beaver's feet). */
+  flightStart: { place: Vector3 };
+  flightEnd: { place: Vector3 };
   /** From the mushrooms feature (src/features/mushrooms): the beaver bends down and eats a mushroom here. */
   munch: { place: Vector3 };
   /** From the race feature (src/features/race), the local player's own race only: the canoe crossed the start line,

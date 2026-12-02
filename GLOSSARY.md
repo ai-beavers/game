@@ -182,6 +182,10 @@ _Avoid_: boat, raft, kayak
 The wooden plank that floats a hand's width over the ground, lying by the path near the spawn. With empty paws the beaver steps on, stands upright on it and glides over the land at twice its running speed. It stops at the shore and never goes over water. While it rides, the beaver carries, gnaws and builds nothing. It steps off wherever it likes, and the board stays where it was left. Each player has their own, and others see only their beaver gliding.
 _Avoid_: skateboard, board, scooter, vehicle
 
+**Plane**:
+The small wooden propeller plane with an open cockpit, the beaver's size, parked on the meadow near the spawn. With empty paws the beaver climbs in, and the plane takes off by itself: once round the clearing above the treetops, never beyond the bank, and back down to the spot it left, where the beaver climbs out. The player does not steer it and cannot get out in the air. Each player has their own, and others see only their beaver flying.
+_Avoid_: airplane, aircraft, jet, glider, vehicle
+
 **Mushroom**:
 A small red-capped mushroom growing at the foot of a tree in the clearing, which the beaver can eat. One eaten is gone until the next day's dawn. Each player has their own, and no one else sees them.
 _Avoid_: shroom, fungus, food, item

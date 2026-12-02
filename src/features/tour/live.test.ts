@@ -186,3 +186,12 @@ test("the lightbulb: switched on rather after dusk, with its reason, and new for
   expect(fresh("Switch on the lightbulb", at({ day: Date.parse("2026-12-03") }))).toBe(true);
   expect(fresh("Switch on the lightbulb", at({ day: Date.parse("2026-12-04") }))).toBe(false);
 });
+
+test("flying the plane: its own activity, new for a week from the day it came, then its reason", () => {
+  const fly: Station = ["Fly the plane", play];
+  expect(liveDirector([...all, fly], at({ shown: { "Dam work": 0, "Pond patrol": 0, "Tail slap": 0, "Sky watch": 0, "Around the clearing": 0, "Fly the plane": 0 }, day: Date.parse("2026-11-30") }))).toEqual([fly]);
+  expect(fresh("Fly the plane", at({ day: Date.parse("2026-11-30") }))).toBe(true);
+  expect(reason("Fly the plane", at({ day: Date.parse("2026-12-02") }))).toBe("New! Let me try: Fly the plane");
+  expect(fresh("Fly the plane", at({ day: Date.parse("2026-12-07") }))).toBe(false);
+  expect(reason("Fly the plane", at({ day: Date.parse("2026-12-20") }))).toBe("Clear sky. Time to see the clearing from above.");
+});

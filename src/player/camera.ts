@@ -63,7 +63,7 @@ export const FOV = Math.PI / 4; // rad, vertical, as engine.ts sets it
 const STEADY_EASE = 0.25; // s: how fast the first-person view goes over to its steady place and back (camera.steady)
 const MIN_WIDE = 0.95, MAX_FOV = 1.15; // rad: a tall phone opens the view to see this much across, but not wider than this
 const LOW = 0.2, LEFT = 0; // the look point this far below and left of the middle (fractions of half the screen): centred across
-const LAG = 7, LAG_UP = 3, LAG_DOWN = 5; // 1/s: the look point follows the feet sideways, up and down (jumps barely move it), and so diving
+const LAG = 7, LAG_UP = 3, LAG_DOWN = 5, CARRIED = 24; // 1/s: the look point follows the feet sideways, up and down (jumps barely move it), and so diving
 const LEAD = 0.35, LEAD_EASE = 3; // s of travel it looks ahead, and 1/s how fast that lead changes
 const RUN_WIDEN = 0.08, RUN_FOV = 0.04, MOOD = 2.5; // at a run: farther (fraction) and wider (rad); 1/s for all such moods
 const RAMP = 0.7; // 1/s: swimming and working come in no faster than this, so a sudden change never jolts the camera
@@ -96,7 +96,10 @@ export function spring(x: number, v: number, goal: number, w: number, dt: number
 
 /** What the camera knows of the beaver: horizontal velocity (m/s), facing (rad), swimming, gnawing or building, the
  *  water level. */
-export interface Going { velocity: { x: number; z: number }; facing: number; afloat: boolean; busy: boolean; level?: number; diving?: boolean }
+export interface Going { velocity: { x: number; z: number }; facing: number; afloat: boolean; busy: boolean; level?: number; diving?: boolean;
+  /** Carried fast through the air (src/features/plane): the look point keeps close to the feet every way, instead of
+   *  lagging metres behind as it does a run or a jump. */
+  carried?: boolean }
 const STANDING: Going = { velocity: { x: 0, z: 0 }, facing: 0, afloat: false, busy: false };
 
 /** Field of view and how much nearer for a screen of this aspect: a tall phone sees wider, and comes in so the beaver
@@ -125,10 +128,10 @@ export function stepRig(rig: Rig, dt: number, feet: Vector3, going: Going, yaw: 
     pivot.set(goal.x, goal.y, goal.z); speed.setAll(0); lead.setAll(0); leadSpeed.setAll(0);
     rig.zoom = distance; rig.zoomV = 0; rig.started = true;
   }
-  [pivot.x, speed.x] = spring(pivot.x, speed.x, goal.x, LAG, dt);
-  [pivot.z, speed.z] = spring(pivot.z, speed.z, goal.z, LAG, dt);
+  [pivot.x, speed.x] = spring(pivot.x, speed.x, goal.x, going.carried ? CARRIED : LAG, dt);
+  [pivot.z, speed.z] = spring(pivot.z, speed.z, goal.z, going.carried ? CARRIED : LAG, dt);
   // under water the beaver goes up and down for long, not in jumps: it follows that as closely as sideways
-  [pivot.y, speed.y] = spring(pivot.y, speed.y, goal.y, LAG_UP + (LAG_DOWN - LAG_UP) * Math.max(0, Math.min(1, rig.dive)), dt);
+  [pivot.y, speed.y] = spring(pivot.y, speed.y, goal.y, going.carried ? CARRIED : LAG_UP + (LAG_DOWN - LAG_UP) * Math.max(0, Math.min(1, rig.dive)), dt);
   [lead.x, leadSpeed.x] = spring(lead.x, leadSpeed.x, v.x * LEAD, LEAD_EASE, dt);
   [lead.z, leadSpeed.z] = spring(lead.z, leadSpeed.z, v.z * LEAD, LEAD_EASE, dt);
   const running = Math.max(0, Math.min(1, (Math.hypot(v.x, v.z) - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)));

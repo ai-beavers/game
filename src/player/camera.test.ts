@@ -206,3 +206,16 @@ test("follow: going away or sideways it swings round behind, towards it the look
   expect(Math.abs(run(1, away(1 + Math.PI / 2), 5, 1)[0] - 1)).toBeGreaterThan(0.3); // sideways: it swings round too (A and D circle)
   expect(run(1, away(1 + Math.PI))[0]).toBeCloseTo(1, 6); // towards the camera: no swing
 });
+
+test("carried up steadily (a Plane's climb) the look point keeps up with the feet, not metres behind", () => {
+  const dt = 1 / 60, feet = new Vector3(), held = newRig(), loose = newRig();
+  let close = 0, without = 0;
+  for (let t = 0; t < 3; t += dt) {
+    feet.y = 6 * t; feet.z = 8 * t; // 6 m/s up, 8 along
+    const going = { velocity: { x: 0, z: 8 }, facing: 0, afloat: false, busy: false };
+    close = stepRig(held, dt, feet, { ...going, carried: true }, Math.PI, REST_PITCH, REST_DISTANCE, 16 / 9).pivot.y - feet.y;
+    without = stepRig(loose, dt, feet, going, Math.PI, REST_PITCH, REST_DISTANCE, 16 / 9).pivot.y - feet.y;
+  }
+  expect(without).toBeLessThan(-2); // as for a jump: it lags
+  expect(Math.abs(close - 0.7)).toBeLessThan(0.6); // about LOOK_HEIGHT over the feet
+});
