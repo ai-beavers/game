@@ -35,8 +35,8 @@ export const CONTROLS: Record<Device, Control[]> = {
     { caps: ["Left side"], what: "Move" }, { caps: ["Right side"], what: "Look around" },
     { caps: ["Pinch"], what: "Zoom" }, { caps: ["Jump"], what: "Jump" }, { caps: ["Use"], what: "Use: gnaw, carry, build" },
     { caps: ["Run"], what: "Run, until you let go" }, { caps: ["Slap"], what: "the tail" }, { caps: ["Dive"], what: "Hold to sit, or dive swimming" },
-    { caps: ["Light"], what: "Flash the lantern" }, { caps: ["Slot"], what: "Tap: hold a good" },
-    { caps: ["Map"], what: "Tap to enlarge" }, { caps: ["Photo"], what: "Photo mode" }, { caps: ["Pause"], what: "Menu: settings, players" },
+    { caps: ["Crawl"], what: "Hold to crawl" }, { caps: ["Light"], what: "Flash the lantern" }, { caps: ["Slot"], what: "Tap: hold a good" },
+    { caps: ["View"], what: "First / third person" }, { caps: ["Map"], what: "Tap to enlarge" }, { caps: ["Photo"], what: "Photo mode" }, { caps: ["Pause"], what: "Menu: settings, players" },
   ],
 };
 

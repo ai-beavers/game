@@ -5,6 +5,13 @@
 // its Remote, tag and place in the list go. Two tours share the Tour's world, so the station looks only at its own
 // visitor, by its id and the name the server gave it; it never counts Remotes nor expects the last line of the log.
 // What it checks is what the page shows (HUD controls by name), and where the Remote is drawn (window.net.drawn).
+//
+// Bumping into a beaver: a visitor walks a few metres over the land, as the stream's copy of the tour's page does on
+// its way to a tree, and stops. The beaver walks straight at it and is stopped by it, where it is drawn: another
+// beaver is solid there and nowhere else (src/features/net/remote-body.ts; its capsule once flew on metres past it
+// along its way and stayed, an unseen wall in front of tree 0 in the tour, issue 176).
+import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { RADIUS } from "../../../player/index.ts";
 import { POND } from "../../../world/terrain.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
@@ -24,9 +31,13 @@ const NAME = "Visitor", HELLO = "Hello!";
 const GREET = 3.5; // m: the beaver this near, the visitor greets it
 const STOP = 2; // m short of the visitor the beaver stops
 const FACES = 0.3; // rad the drawn Remote may be off the beaver when it faces it
+/** The ways a bumped visitor walks: north over the land south of the building site, two lanes so another tour's
+ *  visitor walks beside it; it stops at the north end. The beaver comes at it from the west. */
+const LANES = [-0.4, -1.6].map((z) => ({ from: { x: 1.2, z: z - 3 }, to: { x: 1.2, z }, beaver: { x: -1.3, z } }));
+const BUMP = 0.6; // m from the visitor's middle within which the beaver ends, stopped by it (touching: two radii and a gap)
 
 export const meeting = (kit: Kit): Station[] => {
-  const { player, world, stage, live, wait, until, walkTo, expect, hudText, press, frame } = kit;
+  const { player, world, stage, live, want, wait, until, walkTo, expect, hudText, press, frame } = kit;
   const shown = (name: string) => !!stage.hud.getControlByName(name)?.isVisible;
   const players = () => hudText("players-list").split("\n");
   /** The Players list while Tab is held. */
@@ -74,5 +85,49 @@ export const meeting = (kit: Kit): Station[] => {
       const after = await listed(), still = [...net.remotes.values()].filter((r) => r.name === name).length;
       expect(after.filter((n) => n === name).length <= still, `the visitor left, and the Players list still reads "${after.join(" / ")}"`);
     }],
+    ["Bump into a beaver", async () => {
+      const net = (window as { net?: NetDebug }).net ?? skip("no server: no other beaver can come");
+      await until(() => net.connected, 10, "never joined the server");
+      const visitor = await visit(NAME);
+      const { id, name } = visitor;
+      // The lane no other beaver is on (another tour's visitor or beaver, a player), the first if both are free.
+      const others = [...net.remotes.keys()].filter((r) => r !== id).flatMap((r) => net.drawn(r) ?? []);
+      const crowd = (l: (typeof LANES)[number]) => others.filter((o) => o.x > l.beaver.x - 1 && o.x < l.from.x + 1 && o.z > l.from.z - 1 && o.z < l.to.z + 1).length;
+      const lane = [...LANES].sort((a, b) => crowd(a) - crowd(b))[0]!;
+      const on = (k: number) => {
+        const x = lane.from.x + (lane.to.x - lane.from.x) * k, z = lane.from.z + (lane.to.z - lane.from.z) * k;
+        return { x, y: world.heightAt(x, z), z };
+      };
+      const facing = Math.atan2(lane.to.x - lane.from.x, lane.to.z - lane.from.z);
+      try {
+        // Its walk: a step every tenth of a second, 3 m; then it stands at the end of its lane, looking on along it.
+        for (let k = 0; k <= 1.001; k += 0.05) { visitor.stand(on(k), facing); await wait(0.1); }
+        const end = on(1), away = () => { const d = net.drawn(id); return d ? Math.hypot(d.x - end.x, d.z - end.z) : Infinity; };
+        await until(() => away() < 0.05, 5, () => `the visitor (${name}, id ${id}) stopped at ${end.x}, ${end.z}, and is drawn ${away().toFixed(2)} m from there`);
+
+        // The beaver a few steps west of it, then straight at it, as a player walks up to someone and bumps into them.
+        await walkTo(lane.beaver.x, lane.beaver.z, { near: 0.3, limit: 20, hop: true });
+        const at = () => Math.hypot(player.feet.x - end.x, player.feet.z - end.z);
+        let nearest = at();
+        want.to = new Vector3(end.x, 0, end.z);
+        try {
+          // Until it has stood half a second against whatever stopped it (at most 8 s).
+          for (let t = 0, still = 0; still < 0.5 && t < 8;) {
+            const dt = await frame();
+            t += dt;
+            nearest = Math.min(nearest, at());
+            still = Math.hypot(player.velocity.x, player.velocity.z) < 0.05 ? still + dt : 0;
+          }
+        } finally { want.to = undefined; }
+        expect(nearest > RADIUS, `walked into the visitor: its middle came ${nearest.toFixed(2)} m from the visitor's, where it is drawn`);
+        // What stops it is the visitor: straight ahead, its near side a radius before its middle.
+        const toward = new Vector3(end.x - player.feet.x, 0, end.z - player.feet.z).normalize();
+        const hit = stage.physics.ray(player.feet.add(new Vector3(0, 0.4, 0)), toward, 2);
+        const side = hit ? Math.hypot(hit.point.x - end.x, hit.point.z - end.z) : Infinity;
+        const ahead = hit ? `${hit.body?.transformNode.name ?? "a collider"} at ${hit.point.x.toFixed(2)}, ${hit.point.z.toFixed(2)}, ${side.toFixed(2)} m from the visitor's middle` : "nothing";
+        expect(at() < BUMP, `walking at the visitor it stopped ${at().toFixed(2)} m from it, at ${player.feet.x.toFixed(2)}, ${player.feet.z.toFixed(2)}, held up short of it (ahead: ${ahead})`);
+        expect(Math.abs(side - RADIUS) < 0.1, `against the visitor, the first thing ahead is ${ahead}, not its side`);
+      } finally { visitor.close(); }
+    }, "Meet a beaver"],
   ];
 };
