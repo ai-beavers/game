@@ -18,6 +18,13 @@ test("three beavers side by side: their tags stack upwards, none on another, the
   expect(at[1]!.y).toBe(180 - GAP - 20);
 });
 
+test("a tag pushed up is free of the one it went above, although the sums round off by a bit", () => {
+  // -1025.3138663271848 + 14 + GAP came out one bit below -1008.3138663271849: the tag hit the same one for ever
+  // and the game hung (work/recordings/hangs.log in game-agent, 30 November 2026).
+  const labels = [{ x: 100, y: -970.3138663271849, w: 32, h: 38 }, { x: 100, y: -975.0815197277398, w: 96, h: 14 }];
+  expect(place(labels, 1920, 1080)[1]!.y).toBe(MARGIN);
+});
+
 test("tags far enough apart stay where they are", () => {
   const at = place([{ x: 100, y: 200, w: 60, h: 20 }, { x: 300, y: 200, w: 60, h: 20 }], 640, 360);
   expect(at.map((p) => p.y)).toEqual([180, 180]);
