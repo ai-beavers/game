@@ -14,6 +14,7 @@ import { create as flag } from "./flag/index.ts";
 import { create as fx } from "./fx/index.ts";
 import { create as hoverboard } from "./hoverboard/index.ts";
 import { create as hud } from "./hud/index.ts";
+import { create as plane } from "./plane/index.ts";
 import { create as lantern } from "./lantern/index.ts";
 import { create as mrsBeaver } from "./mrs-beaver/index.ts";
 import { create as mushrooms } from "./mushrooms/index.ts";
@@ -33,4 +34,4 @@ import { create as lightbulb } from "./lightbulb/index.ts";
 import { create as topTen } from "./top-ten/index.ts";
 import { create as trampoline } from "./trampoline/index.ts";
 
-export const FEATURES: CreateFeature[] = [controls, sky, lantern, stare, post, build, trade, bakery, workbench, lightbulb, shop, topTen, canoe, hoverboard, race, flag, trampoline, droppings, mrsBeaver, mushrooms, oldBeaver, fx, life, riverKit, net, audio, hud, stamina, clearView, debug, tour];
+export const FEATURES: CreateFeature[] = [controls, sky, lantern, stare, post, build, trade, bakery, workbench, lightbulb, shop, topTen, canoe, hoverboard, plane, race, flag, trampoline, droppings, mrsBeaver, mushrooms, oldBeaver, fx, life, riverKit, net, audio, hud, stamina, clearView, debug, tour];

@@ -1,7 +1,7 @@
 import { holdInHand, holdInView } from "./grip.ts";
 // Who steers the beaver: keyboard input, a kinematic capsule (mover.ts), carrying sticks, swimming and diving, sitting
-// and crawling, riding (sitting in a canoe someone else draws, src/features/canoe, or standing on a Hoverboard,
-// src/features/hoverboard), the tail slap, stamina for running (stamina.ts), the follow camera, and the Motion report
+// and crawling, riding (sitting in a canoe someone else draws, src/features/canoe, standing on a Hoverboard,
+// src/features/hoverboard, or sitting in a Plane that carries it, src/features/plane), the tail slap, stamina for running (stamina.ts), the follow camera, and the Motion report
 // the animator draws from.
 //
 //   const player = createPlayer(stage, { spawn, hand: beaver.hand, sticks: world.sticks, waterLevel: world.waterLevel });
@@ -106,9 +106,13 @@ export interface PlayerControls extends Player {
    *  sits and the move keys steer it at RIDE_SPEED with the feet held at `seat` m above the live water level, only where
    *  the water is at least `depth` m deep at the feet and, `bow` m ahead, `draft` m deep: it stops at the shore. On land
    *  (src/features/hoverboard: the Hoverboard) it stands and glides at `speed` with its feet `hover` m above the ground,
-   *  under gravity, up steps and slopes as on foot, and stops where the way ahead is wet. undefined: the ride is over, it
-   *  stands where it is (teleport it out). teleport ends it too. */
+   *  under gravity, up steps and slopes as on foot, and stops where the way ahead is wet. In the air (src/features/plane:
+   *  the Plane) it sits, the move keys do nothing, no gravity holds it and it runs into nothing: it stays where carry()
+   *  puts it. undefined: the ride is over, it stands where it is (teleport it out). teleport ends it too. */
   ride(ride: Ride | undefined): void;
+  /** On an air ride: the feet go to x, y, z facing `facing` (radians) in the next step, wherever that is. Unlike
+   *  teleport the ride goes on. Nothing off an air ride. */
+  carry(x: number, y: number, z: number, facing: number): void;
   readonly riding: boolean;
   /** How many times the player has touched any control: a step with a key, button, stick or finger held, a key
    *  pressed, a camera turn or zoom, a press on the picture. Only rises (src/features/stare watches it). */
@@ -133,13 +137,15 @@ export interface PlayerControls extends Player {
   bounce(height: number): void;
 }
 
-/** A ride (Player.ride): on the water or on the land. */
-export type Ride = WaterRide | LandRide;
+/** A ride (Player.ride): on the water, on the land or in the air. */
+export type Ride = WaterRide | LandRide | AirRide;
 /** How a ride sits on the water, m: the feet above the level, the least water under them, how far ahead the bow is
  *  and how deep it goes. */
 export interface WaterRide { on: "water"; seat: number; depth: number; bow: number; draft: number }
 /** A ride over the land: the feet `hover` m above the ground, at most `speed` m/s. */
 export interface LandRide { on: "land"; hover: number; speed: number }
+/** A ride through the air: the beaver sits and goes only where it is carried (Player.carry). */
+export interface AirRide { on: "air" }
 
 /** What the context key would do: pick up, drop, gnaw (a standing tree), split (gnaw a lying tree into wood), build,
  *  trade (pay the stick at the trading post), use (talk to someone: the Shopkeeper, src/features/shop). */
@@ -190,6 +196,7 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
   let turnTo: PlayerControls["turnTo"], turned = 0; // turned: rad turnTo turned this step
   let sitFor = 0, sitFace: number | undefined, slapAsked = false; // sit() and slap(): asked for by another part
   const desired = new Vector3(), forward = new Vector3();
+  const carried$ = { x: 0, y: 0, z: 0, facing: 0, set: false }; // where carry() puts the feet next step
 
   // The live level: the pond rises with the dam (src/world/water.ts); options.waterLevel alone where there is no pond.
   const waterLevel = () => options.waterLevel === undefined ? undefined : waterOf(stage.scene)?.level ?? options.waterLevel;
@@ -320,6 +327,7 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
     before.copyFrom(feet);
     facingBefore = facing;
     keys.read(input);
+    if (ride?.on === "air") return stepCarried(dt);
     if (ride) Object.assign(input, rideKeys(input));
     const water = ride?.on === "water" ? ride : undefined, land = ride?.on === "land" ? ride : undefined;
     // Under water: no tail slap (it is the alarm on the surface); pickup and drop work, and the actor offers only what
@@ -469,13 +477,30 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
     });
   };
 
+  // On an air ride: sitting where it is carried, nothing else. The keys are read only so a key held now does not count
+  // as pressed once it is over; stamina comes back as standing still.
+  const stepCarried = (dt: number) => {
+    actHeld = input.act; slapHeld = !!input.slap; slapAsked = false; bounceTo = 0; sitFor = 0;
+    stepStamina(stamina, dt, 0, { onLand: false, gnawing: false });
+    const to = carried$.set ? carried$ : { x: feet.x, y: feet.y, z: feet.z, facing };
+    const dx = to.x - feet.x, dz = to.z - feet.z;
+    centre.set(to.x, to.y + HEIGHT / 2 + OFFSET, to.z);
+    body.setTargetTransform(centre, still);
+    feet.set(to.x, to.y, to.z);
+    facing = to.facing;
+    speed = vy = 0; grounded = true; afloat = false; under = false; flung = false;
+    velocity.set(dx / dt, 0, dz / dt);
+    // Others see it sitting, still in itself: no stride, no paddle, however fast it is carried.
+    trackMotion(motion, dt, { moved: 0, vertical: 0, turning: 0, grounded: true, afloat: false, act, slap: 0, diving: false, low: "sit" });
+  };
+
   const show = new Vector3();
   const update = (dt: number, alpha: number) => {
     Vector3.LerpToRef(before, feet, alpha, node.position);
     lift.scaleInPlace(Math.exp(-LIFT_EASE * dt)); // a step up shows as a quick rise, not a jump of the whole body
     node.position.addInPlace(lift);
     node.rotation.set(0, facingBefore + Math.atan2(Math.sin(facing - facingBefore), Math.cos(facing - facingBefore)) * alpha, 0);
-    camera.update(dt, show.copyFrom(node.position), { velocity, facing, afloat, busy: act.action === "gnaw" || act.action === "build", level: waterLevel(), diving: dive.diving });
+    camera.update(dt, show.copyFrom(node.position), { velocity, facing, afloat, busy: act.action === "gnaw" || act.action === "build", level: waterLevel(), diving: dive.diving, carried: ride?.on === "air" });
     if (carried && options.hand) {
       // The first-person view's eyes look the camera's way: its yaw looks from +z round to -z (see camera.gaze).
       if (camera.view === "first-person") holdInView(carried.stick.mesh, options.hand, stage.camera.position, camera.yaw + Math.PI);
@@ -541,6 +566,7 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
     ride(value) {
       ride = value;
       speed = vy = 0;
+      carried$.set = false;
       if (value) { afloat = false; under = false; }
       if (value?.on === "land") { // up onto it: the feet `hover` m over the ground, as its own mover keeps them
         const ground = physics.ray({ x: feet.x, y: feet.y + 0.5, z: feet.z }, down, 1, SOLIDS);
@@ -551,6 +577,10 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
       }
     },
     get riding() { return !!ride; },
+    carry(x, y, z, turnTo) {
+      if (ride?.on !== "air") return;
+      Object.assign(carried$, { x, y, z, facing: turnTo, set: true });
+    },
     get touched() { return keys.touched + camera.touched; },
     sit(seconds, face) { sitFor = seconds; sitFace = face; },
     get sitting() { return sitFor; },
