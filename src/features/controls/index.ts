@@ -11,16 +11,11 @@
 // Each device fills its own Input, added to the player's keyboard (player.keys.add); the last one used steers.
 import type { CreateFeature } from "../../game.ts";
 import { BUTTON, deadZone, down, firstPad, padInput } from "./pad.ts";
-import { touchControls } from "./touch.ts";
+import { pause, photo, touchControls } from "./touch.ts";
 
 const TURN_YAW = 2.6, TURN_PITCH = 1.6; // rad/s with the right stick fully pushed
 const PIXELS = { low: 1, medium: 1.5, high: 2 }; // most canvas pixels per CSS pixel on a touch screen, per settings.quality
 
-/** The pause menu listens for Escape, the photo mode for P (features/post); buttons send them. */
-const press = (key: string, code: string) => {
-  for (const type of ["keydown", "keyup"]) document.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true }));
-};
-const pause = () => press("Escape", "Escape"), photo = () => press("p", "KeyP");
 
 export const create: CreateFeature = (game) => {
   const { player, stage, settings } = game;
@@ -31,13 +26,13 @@ export const create: CreateFeature = (game) => {
       if (pad) return padInput(pad, into);
       into.move.x = into.move.y = 0;
       into.run = 0;
-      into.jump = into.act = into.slap = into.dive = into.flash = false;
+      into.jump = into.act = into.slap = into.dive = into.crawl = into.flash = false;
       return into;
     },
   });
 
   const touchScreen = navigator.maxTouchPoints > 0 || "ontouchstart" in window || new URLSearchParams(location.search).has("touch");
-  const touch = touchScreen ? touchControls(game, pause, photo) : undefined;
+  const touch = touchScreen ? touchControls(game) : undefined;
   if (touch) player.keys.add(touch);
   // A phone screen is 3 px per CSS px; engine.ts draws at most 2 (2.25× fewer pixels than 3, hardly visible at arm's
   // length). Lower picture quality draws fewer still: 1.5 costs 0.56× of 2, and 1 a quarter, for a softer picture.

@@ -31,7 +31,7 @@ export const racing = (kit: Kit): Station[] => {
       // 1. Into the canoe, beside its stern, as the "Paddle a canoe" station does.
       const place = canoe.place, f = { x: Math.sin(place.heading), z: Math.cos(place.heading) };
       const beside = (side: number) => ({ x: place.x - f.x * 0.6 + f.z * 0.65 * side, z: place.z - f.z * 0.6 - f.x * 0.65 * side });
-      await reach("use", (attempt) => beside(attempt % 2 ? -1 : 1), true);
+      await reach("use", (attempt) => beside(attempt % 2 ? -1 : 1), true, "Get in");
       const sat = after("canoeIn");
       await tap("act");
       await until(sat, 2, "pressed E at the canoe, the beaver never got in");

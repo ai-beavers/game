@@ -33,6 +33,7 @@ bun run tour --once --here --repeat 30 [--beside]
 /?play&tour=live             watch the bot play in real time: it picks what the beaver wants most now, says why, and holds the camera as a player does
 /?play&tour=fast             run the full game tour at 4× speed
 /?play&tour&station=Walk     run only the named station; repeat station for its prerequisites
+/?play&tour=fast&slow=150    the tour as on a busy machine: up to 150 ms more for each picture, so a picture holds up to 0.4 s of the fast game
 /?play&tour                  the beaver plays every feature by itself, round after round, and checks each (src/features/tour)
 bun run tour                 the same as a test without end, headless, 4× fast, on what is committed; failures as clips (tools/tour.ts)
 bun run build                static files in dist/
