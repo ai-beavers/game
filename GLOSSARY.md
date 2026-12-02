@@ -163,8 +163,12 @@ The player sitting at the campfire with Mrs. Beaver once she is home, the two of
 _Avoid_: story time, storytelling, family (the two of them are the player and Mrs. Beaver)
 
 **Outfit**:
-A matching look for the beaver's shirt and hat, bought once at the shop with experience and then worn whenever the player likes. It changes only how the beaver looks, never what it can do. The Shark outfit wears a hood in the hat's place: grey, a fin on top, a row of teeth round the face.
+A matching look for the beaver's shirt and hat, bought once at the shop with experience and then worn whenever the player likes. It changes only how the beaver looks, never what it can do. The Shark outfit wears a hood in the hat's place: grey, a fin on top, a row of teeth round the face. The Fish outfit wears the fish hat in the hat's place.
 _Avoid_: skin, costume, clothes
+
+**Fish hat**:
+The Fish outfit's headwear: a soft cloth fish like the pond's roach, lying lengthwise on the beaver's crown, its open mouth over the brow and its tail fin standing up behind. Like every outfit's hat, it only changes how the beaver looks.
+_Avoid_: fish hood (the hood is the Shark's), fish helmet, fish costume
 
 **Canoe**:
 The small wooden boat that lies on the pond's bank. The beaver gets in, sits and paddles it across the pond, and gets out on the bank or into the water. Each player has their own.

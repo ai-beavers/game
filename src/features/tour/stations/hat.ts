@@ -10,6 +10,27 @@ import type { Station } from "../live.ts";
 const NOD = 0.5; // rad the head is nodded to see the hat go with it
 const SINK = 0.035; // m the rim of the tilted brim may reach down the domed crown of the head
 
+/** The skull in the head's frame, from the coat's skinned vertices (as posed now) at the height of the eyes and above:
+ *  its width across, m, and the height of its crown between the ears, m. Shared with the Shop's headwear stations. */
+export const skull = (beaver: Kit["beaver"], head: TransformNode) => {
+  const toHead = head.getWorldMatrix().clone().invert(), at = new Vector3();
+  let min = Infinity, max = -Infinity, top = -Infinity;
+  for (const mesh of beaver.root.getChildMeshes(false)) {
+    if (!mesh.skeleton) continue;
+    const data = mesh.getPositionData(true, true), world = mesh.computeWorldMatrix(true);
+    if (!data) continue;
+    for (let i = 0; i < data.length; i += 3) {
+      Vector3.TransformCoordinatesFromFloatsToRef(data[i]!, data[i + 1]!, data[i + 2]!, world, at);
+      Vector3.TransformCoordinatesToRef(at, toHead, at);
+      if (at.y < 0.08 || Math.abs(at.z) > 0.12) continue; // the skull: above the cheeks, not the snout nor the neck
+      min = Math.min(min, at.x);
+      max = Math.max(max, at.x);
+      if (Math.abs(at.x) < 0.02) top = Math.max(top, at.y); // between the ears
+    }
+  }
+  return { width: max - min, top };
+};
+
 export const hat = (kit: Kit): Station[] => {
   const { beaver, live, wait, expect } = kit;
   /** What beaver.hat switches: the meshes on the beaver that go out with it. */
@@ -25,26 +46,6 @@ export const hat = (kit: Kit): Station[] => {
   const under = (node: TransformNode, parent: TransformNode) => {
     for (let p = node.parent; p; p = p.parent) if (p === parent) return true;
     return false;
-  };
-  /** The skull in the head's frame, from the coat's skinned vertices (as posed now) at the height of the eyes and
-   *  above: its width across, m, and the height of its crown between the ears, m. */
-  const skull = (head: TransformNode) => {
-    const toHead = head.getWorldMatrix().clone().invert(), at = new Vector3();
-    let min = Infinity, max = -Infinity, top = -Infinity;
-    for (const mesh of beaver.root.getChildMeshes(false)) {
-      if (!mesh.skeleton) continue;
-      const data = mesh.getPositionData(true, true), world = mesh.computeWorldMatrix(true);
-      if (!data) continue;
-      for (let i = 0; i < data.length; i += 3) {
-        Vector3.TransformCoordinatesFromFloatsToRef(data[i]!, data[i + 1]!, data[i + 2]!, world, at);
-        Vector3.TransformCoordinatesToRef(at, toHead, at);
-        if (at.y < 0.08 || Math.abs(at.z) > 0.12) continue; // the skull: above the cheeks, not the snout nor the neck
-        min = Math.min(min, at.x);
-        max = Math.max(max, at.x);
-        if (Math.abs(at.x) < 0.02) top = Math.max(top, at.y); // between the ears
-      }
-    }
-    return { width: max - min, top };
   };
   const centre = (meshes: AbstractMesh[]) => {
     const sum = new Vector3();
@@ -74,7 +75,7 @@ export const hat = (kit: Kit): Station[] => {
           minX = Math.min(minX, at.x); maxX = Math.max(maxX, at.x); minY = Math.min(minY, at.y);
         }
       }
-      const { width, top } = skull(head!), hatWidth = maxX - minX;
+      const { width, top } = skull(beaver, head!), hatWidth = maxX - minX;
       expect(width > 0.05, `could not measure the head (${width.toFixed(3)} m across)`);
       expect(hatWidth <= width, `the hat is ${hatWidth.toFixed(3)} m across, wider than the head (${width.toFixed(3)} m)`);
       expect(minY > top - SINK, `the hat's foot is ${minY.toFixed(3)} m up the head, under its crown (${top.toFixed(3)} m): not on top of it`);
