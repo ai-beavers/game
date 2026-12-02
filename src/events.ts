@@ -54,6 +54,9 @@ export interface GameEvents {
   goalDone: { goal: string; text: string };
   /** From the trade feature (src/features/trade): a good went into the backpack; count: how many of it are in it now. */
   goodTraded: { good: string; count: number };
+  /** From the trade feature: a sale or a purchase at the trading post changed the coins in the backpack; coins: how
+   *  many there are now. */
+  coinsChanged: { coins: number };
   /** From the canoe feature (src/features/canoe): the beaver got into its canoe, and out of it again, onto the bank
    *  or into the water beside it. */
   canoeIn: { place: Vector3 };

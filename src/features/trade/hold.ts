@@ -47,7 +47,13 @@ export function stepHold(h: Hold, dt: number, busy: boolean): void {
     return;
   }
   const before = h.at, t = (h.at += dt);
-  if (before < RISE && t >= RISE) h.held = h.want; // at the backpack: in with the one, out with the other
+  if (before < RISE && t >= RISE) {
+    // At the backpack: in with the one, out with the other. The picture of that moment shows the paw up there, also
+    // when a long one (a slow machine, the fast tour) steps over the moment it is at the top; the next goes on in time.
+    h.held = h.want;
+    h.reach = 1;
+    return;
+  }
   if (t >= RISE + HOLD + FALL) { h.held = h.want; h.at = undefined; h.reach = 0; return; }
   h.reach = reachAt(t);
 }

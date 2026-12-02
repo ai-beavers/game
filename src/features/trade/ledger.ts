@@ -1,5 +1,6 @@
 // The trade feature's ledger as plain logic: the goods (the trading post's and the bakery's loaf), the sticks paid
-// towards each (its pile, or the loaf's sticks in the oven), and the goods in the backpack. One player's own, kept in their browser (docs/adr/0003): nothing of it goes
+// towards each (its pile, or the loaf's sticks in the oven), the goods in the backpack and the coins (the trading
+// post's money, got by selling goods back to it). One player's own, kept in their browser (docs/adr/0003): nothing of it goes
 // over the network.
 //
 //   const l = load(localStorage.getItem(KEY));
@@ -9,6 +10,10 @@
 //   label("loaf", 1)        "Loaf ×1": a good in the backpack row as the HUD says it (the row itself: hold.ts shelf)
 //   missing(l, "charm")     ["shell"]: the goods of its recipe not in the backpack ([]: it can be made)
 //   craftText(l, "charm")   "Make a charm (feather + shell)" · "Needs a shell": what E says at the workbench
+//   salePrice("charm")     5: the coins the post pays for a good (its sticks; a charm its recipe's goods' together)
+//   sell(l, "loaf")        → { good, count, coins }: one good out of the backpack, its sale price in coins in
+//   buy(l, "feather")      → { good, count, coins }: a good of the post for its whole price in coins (its pile untouched)
+//   sellText("loaf") "Sell loaf for 3 coins" · buyText(l, "feather") "Buy feather for 2 coins" / "Needs 2 coins"
 //   craft(l, "charm")       → { good, count }: one of each of its recipe's goods out of the backpack and one charm in,
 //                            all at once (undefined: something is missing, nothing changed)
 //
@@ -45,6 +50,9 @@ export interface Ledger {
   paid: Record<string, number>;
   /** Goods in the backpack, by good id; left out: none. */
   owned: Record<string, number>;
+  /** Coins in the backpack, the trading post's money (not a good, never on the hotbar); left out: the player has never
+   *  had a coin. */
+  coins?: number;
 }
 
 export const newLedger = (): Ledger => ({ version: 1, paid: {}, owned: {} });
@@ -80,7 +88,7 @@ export function craftText(l: Ledger, id: string): string {
 export function craft(l: Ledger, id: string): { good: string; count: number } | undefined {
   const recipe = goodOf(id)?.recipe;
   if (!recipe || missing(l, id).length) return undefined;
-  for (const g of recipe) { const n = l.owned[g]! - 1; if (n > 0) l.owned[g] = n; else delete l.owned[g]; }
+  for (const g of recipe) takeOne(l, g);
   l.owned[id] = (l.owned[id] ?? 0) + 1;
   return { good: id, count: l.owned[id] };
 }
@@ -100,6 +108,46 @@ export function load(text: string | null): Ledger {
   try {
     const l = JSON.parse(text ?? "");
     if (l?.version !== 1 || typeof l.paid !== "object" || typeof l.owned !== "object" || Array.isArray(l.paid)) return newLedger();
-    return { version: 1, paid: counts(l.paid, (id) => goodOf(id)!.price - 1), owned: counts(l.owned, () => Infinity) };
+    const out: Ledger = { version: 1, paid: counts(l.paid, (id) => goodOf(id)!.price - 1), owned: counts(l.owned, () => Infinity) };
+    if (Number.isInteger(l.coins) && l.coins >= 0) out.coins = l.coins; // a broken count: none
+    return out;
   } catch { return newLedger(); }
+}
+
+/** Coins the trading post pays for a good: its price in sticks, or for a good made at the workbench the sale prices
+ *  of its recipe's goods together (a charm: a feather's 2 and a shell's 3). */
+export const salePrice = (id: string): number => {
+  const good = goodOf(id);
+  return !good ? 0 : good.recipe ? good.recipe.reduce((n, g) => n + salePrice(g), 0) : good.price;
+};
+
+const takeOne = (l: Ledger, id: string) => { const n = (l.owned[id] ?? 0) - 1; if (n > 0) l.owned[id] = n; else delete l.owned[id]; };
+
+/** Sells one good to the trading post: out of the backpack, its sale price in coins in. Refused (undefined, nothing
+ *  changed) for a good not owned. */
+export function sell(l: Ledger, id: string): { good: string; count: number; coins: number } | undefined {
+  if (!goodOf(id) || (l.owned[id] ?? 0) < 1) return undefined;
+  takeOne(l, id);
+  l.coins = (l.coins ?? 0) + salePrice(id);
+  return { good: id, count: l.owned[id] ?? 0, coins: l.coins };
+}
+
+/** Buys one good of the trading post with coins: its whole price in sticks, as coins, out; one of it into the
+ *  backpack. Its stick pile is left as it is. Refused (undefined, nothing changed) for a good not on the post (the
+ *  loaf, the charm) and when the coins are short. */
+export function buy(l: Ledger, id: string): { good: string; count: number; coins: number } | undefined {
+  const good = goodOf(id);
+  if (good?.at !== "post" || (l.coins ?? 0) < good.price) return undefined;
+  l.coins! -= good.price;
+  l.owned[id] = (l.owned[id] ?? 0) + 1;
+  return { good: id, count: l.owned[id], coins: l.coins! };
+}
+
+const coins = (n: number) => `${n} ${n === 1 ? "coin" : "coins"}`;
+/** What E says at the trading post with a good in the paw: "Sell loaf for 3 coins". */
+export const sellText = (id: string) => `Sell ${goodOf(id)!.name} for ${coins(salePrice(id))}`;
+/** What E says at a good's spot with empty paws: "Buy feather for 2 coins", or with too few "Needs 2 coins". */
+export function buyText(l: Ledger, id: string): string {
+  const good = goodOf(id)!;
+  return (l.coins ?? 0) >= good.price ? `Buy ${good.name} for ${coins(good.price)}` : `Needs ${coins(good.price)}`;
 }

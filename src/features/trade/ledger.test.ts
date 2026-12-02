@@ -1,7 +1,7 @@
 // Tests for the trade feature's ledger: paying fills a pile, the price empties it and adds one good, and the counts
 // survive a save and a load. Run: bun test src/features/trade
 import { describe, expect, test } from "bun:test";
-import { craft, craftText, GOODS, goodOf, label, load, missing, newLedger, offerText, pay, POST_GOODS, type Ledger } from "./ledger.ts";
+import { buy, buyText, craft, craftText, salePrice, sell, sellText, GOODS, goodOf, label, load, missing, newLedger, offerText, pay, POST_GOODS, type Ledger } from "./ledger.ts";
 import { shelf } from "./hold.ts";
 
 describe("the ledger", () => {
@@ -103,5 +103,55 @@ describe("the charm, made at the workbench from a feather and a shell", () => {
   test("the hotbar lists the charm after the loaf", () => {
     const l = owning({ charm: 1, loaf: 1, pinecone: 2, feather: 1, shell: 1 });
     expect(shelf(l).map((id) => label(id, l.owned[id]!))).toEqual(["Pinecone ×2", "Feather ×1", "Shell ×1", "Loaf ×1", "Charm ×1"]);
+  });
+});
+
+describe("coins: selling goods to the trading post and buying with them", () => {
+  test("a good sells for what it cost in sticks; a charm for its feather and its shell", () => {
+    expect(GOODS.map((g) => [g.id, salePrice(g.id)])).toEqual([["pinecone", 1], ["feather", 2], ["shell", 3], ["loaf", 3], ["charm", 5]]);
+  });
+  test("selling takes one good out of the backpack and pays its price in coins; the last one empties its count", () => {
+    const l = owning({ loaf: 2, charm: 1 });
+    expect(sell(l, "loaf")).toEqual({ good: "loaf", count: 1, coins: 3 });
+    expect(sell(l, "charm")).toEqual({ good: "charm", count: 0, coins: 8 });
+    expect(sell(l, "loaf")).toEqual({ good: "loaf", count: 0, coins: 11 });
+    expect(l.owned).toEqual({});
+    expect(l.coins).toBe(11);
+  });
+  test("selling a good not owned changes nothing", () => {
+    const l = owning({ shell: 1 });
+    expect(sell(l, "feather")).toBeUndefined();
+    expect(sell(l, "hat")).toBeUndefined();
+    expect(l).toEqual(owning({ shell: 1 }));
+  });
+  test("buying takes the good's whole price in coins at once; its stick pile stays as it was", () => {
+    const l: Ledger = { version: 1, paid: { feather: 1 }, owned: { feather: 1 }, coins: 3 };
+    expect(buy(l, "feather")).toEqual({ good: "feather", count: 2, coins: 1 });
+    expect(buy(l, "pinecone")).toEqual({ good: "pinecone", count: 1, coins: 0 });
+    expect(l).toEqual({ version: 1, paid: { feather: 1 }, owned: { feather: 2, pinecone: 1 }, coins: 0 });
+  });
+  test("too few coins, or a good that is not on the post: nothing is bought", () => {
+    const l: Ledger = { ...newLedger(), coins: 2 };
+    for (const id of ["shell", "loaf", "charm", "hat"]) expect(buy(l, id)).toBeUndefined();
+    expect(buy(newLedger(), "pinecone")).toBeUndefined();
+    expect(l).toEqual({ ...newLedger(), coins: 2 });
+  });
+  test("what E says: the sale, the purchase, or the coins it needs, one coin in the singular", () => {
+    expect(sellText("loaf")).toBe("Sell loaf for 3 coins");
+    expect(sellText("pinecone")).toBe("Sell pinecone for 1 coin");
+    const l: Ledger = { ...newLedger(), coins: 2 };
+    expect(buyText(l, "feather")).toBe("Buy feather for 2 coins");
+    expect(buyText(l, "pinecone")).toBe("Buy pinecone for 1 coin");
+    expect(buyText(l, "shell")).toBe("Needs 3 coins");
+    expect(buyText(newLedger(), "feather")).toBe("Needs 2 coins");
+    expect(buyText(newLedger(), "pinecone")).toBe("Needs 1 coin");
+  });
+  test("coins survive a save and a load; an old ledger has none; a broken count is dropped", () => {
+    const l = owning({ loaf: 1 });
+    sell(l, "loaf");
+    expect(load(JSON.stringify(l))).toEqual({ ...newLedger(), coins: 3 });
+    expect(load(JSON.stringify({ ...newLedger(), coins: 0 }))).toEqual({ ...newLedger(), coins: 0 });
+    expect(load('{"version":1,"paid":{},"owned":{"shell":1}}')).toEqual(owning({ shell: 1 }));
+    for (const bad of ['-2', '1.5', '"7"', 'null', '[3]']) expect(load(`{"version":1,"paid":{},"owned":{},"coins":${bad}}`).coins ?? 0).toBe(0);
   });
 });
