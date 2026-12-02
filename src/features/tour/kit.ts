@@ -82,7 +82,9 @@ export interface Kit {
   /** m on the ground from the beaver's feet to x, z. */
   flat(x: number, z: number): number;
   walkTo(x: number, z: number, options?: { run?: number; near?: number; arrived?: () => boolean; limit?: number; hop?: boolean }): Promise<void>;
-  reach(action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop?: boolean): Promise<void>;
+  /** Walks to where(attempt) (up to three tries) until E offers `action`; with `text`, only that offer: walking past
+   *  another thing with the same action (the lightbulb's cord on the way to the canoe) does not stop it. */
+  reach(action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop?: boolean, text?: string): Promise<void>;
   /** The last of each event the tour counts. */
   last: Partial<GameEvents>;
   /** Throws why unless ok. */
@@ -197,14 +199,14 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
 
   /** Goes to what `where` points at until E would do `action` there. where is asked anew for every try (try 0, 1,
    *  2): a stick or a fallen trunk may have rolled on since. */
-  const reach = async (action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop = false) => {
-    const offers = () => player.offer()?.action === action;
+  const reach = async (action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop = false, text?: string) => {
+    const offers = () => { const o = player.offer(); return o?.action === action && (text === undefined || o.text === text); };
     let stuck = "";
     for (let attempt = 0; attempt < 3 && !offers(); attempt++) {
       const at = where(attempt);
       await walkTo(at.x, at.z, { near: 0.2, arrived: offers, limit: 15, hop: hop && attempt === 0 }).catch((e: Error) => { stuck = `; ${e.message}`; });
     }
-    expect(offers(), `could not get to where E would ${action} (E would: ${player.offer()?.action ?? "nothing"}${stuck})`);
+    expect(offers(), `could not get to where E would ${text ? `"${text}"` : action} (E would: ${text ? `"${player.offer()?.text ?? "nothing"}"` : player.offer()?.action ?? "nothing"}${stuck})`);
   };
 
   const rest = () => until(() => player.stamina >= 1, REST_TIME * 1.5, () => `stood ${REST_TIME * 1.5} s, its stamina came back only to ${player.stamina.toFixed(2)}`);
