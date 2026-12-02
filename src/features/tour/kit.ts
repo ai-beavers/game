@@ -160,6 +160,19 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
   const key = (code: string) => { press(code, "keydown"); press(code, "keyup"); };
   const flat = (x: number, z: number) => Math.hypot(x - player.feet.x, z - player.feet.z);
 
+  /** What a stuck beaver has in front of it on the way to x, z: the nearest collider a ray from its body meets within a
+   *  metre, low and high, for the stuck message ("" when nothing is there). */
+  const inTheWay = (x: number, z: number) => {
+    const d = new Vector3(x - player.feet.x, 0, z - player.feet.z);
+    if (d.lengthSquared() < 1e-4) return "";
+    d.normalize();
+    const hits = [0.1, 0.25, 0.45].flatMap((up) => stage.physics.ray(player.feet.add(new Vector3(0, up, 0)), d, 1) ?? []);
+    const near = hits.sort((a, c) => a.distance - c.distance)[0];
+    // A loose thing by the mesh it carries (a crate, a log, a stick), anything else by its node (solid, remote body).
+    const node = near?.body?.transformNode, name = node?.name === "loose" ? node.getChildMeshes()[0]?.name ?? "loose" : node?.name;
+    return near ? `; in the way: ${name ?? "a collider"} at ${fmt(near.point)}, ${near.distance.toFixed(2)} m ahead` : "; nothing in the way within 1 m";
+  };
+
   /** Walks (or runs) to x, z until near it or `arrived` says so. Stuck the first time on the way, it jumps forward (over
    *  a log, a lying trunk); stuck again, it steps aside, round what is too tall to jump. hop: in
    *  fast mode the way is not what is tested, so it starts HOP metres short of the goal instead. */
@@ -177,7 +190,7 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     try {
       while (!arrived() && flat(x, z) > near) {
         const dt = await frame();
-        if ((t += dt) > limit) throw new Error(`stuck at ${fmt(player.feet)} on the way to ${x.toFixed(1)}, ${z.toFixed(1)}`);
+        if ((t += dt) > limit) throw new Error(`stuck at ${fmt(player.feet)} on the way to ${x.toFixed(1)}, ${z.toFixed(1)}${inTheWay(x, z)}`);
         if ((since += dt) < STUCK_TIME) continue;
         const blocked = Vector3.Distance(player.feet, from) < STUCK_MOVE;
         if (blocked && !jumped) {
