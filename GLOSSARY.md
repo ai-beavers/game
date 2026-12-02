@@ -55,8 +55,12 @@ The small pack the beaver always wears on its back. The lantern is kept in it by
 _Avoid_: bag, rucksack, satchel
 
 **Trading post**:
-The stall in the clearing where the beaver pays sticks for goods. Each good lies on its own spot with its price in sticks.
+The stall in the clearing where the beaver pays sticks or coins for goods, and sells goods back for coins. Each good lies on its own spot with its price in sticks.
 _Avoid_: shop, store, market
+
+**Coin**:
+A small copper coin stamped with a beaver, the money of the trading post and nowhere else. The post pays coins for any good the beaver sells it, as many as the good cost in sticks, and takes them for its goods at the same prices. Coins are kept in the backpack, but are not a good: they never take a slot on the hotbar. Each player has their own, and no one else sees them.
+_Avoid_: money, cash, gold, Experience (that is spent at the shop)
 
 **Good**:
 A thing the beaver gets and keeps in its backpack: for sticks a pinecone, a duck feather, a river shell from the trading post, a loaf from the bakery; from other goods a charm, made at the workbench.
@@ -89,6 +93,10 @@ _Avoid_: amulet, necklace, trinket, item
 **Hotbar**:
 The row of six slots at the bottom of the screen. The first shows what the beaver carries (a stick) or nothing, the others the goods in the backpack with their counts. Selecting a good's slot (keys 1 to 6, the d-pad's left and right, a tap) brings it out of the backpack into the beaver's left paw; selecting the first slot or the same one again puts it back. A good in the paw still counts in the backpack.
 _Avoid_: inventory, toolbar, quickbar
+
+**Coin counter**:
+The coin and the count of the player's coins right beside the hotbar, hidden until their first coin is in the backpack and shown from then on, also at none.
+_Avoid_: wallet, purse, money display
 
 **Shop**:
 The small disco-like hut in the clearing with the sign HOUSE OF AI in front; inside it is a café where the shopkeeper sells outfits, lets the beaver pick its class, and other creatures work at laptops.
@@ -216,6 +224,14 @@ _Avoid_: emote, groove, party
 How the beaver runs on land: down on all fours, long and low, the hind feet pushing off together and the front paws landing between, the back humping and stretching with each stride. Walking it stays upright; it drops into a bound as it speeds up and rises again as it slows. Carrying a stick it runs upright. Running takes stamina.
 _Avoid_: gallop, sprint, dash
 
+**Double jump**:
+A second, smaller jump the beaver makes once while already in the air, with the same button as a jump. It comes back when the beaver lands or reaches the water. It takes the beaver a little higher than one jump, but never over a wall that keeps it out, like the shop's.
+_Avoid_: air jump, flip, hop
+
+**Trampoline**:
+A round trampoline in the meadow east of the spawn. Its mat is too high to step onto, so the beaver gets on with a jump. Every landing on the mat sends the beaver back up: on its own a little lower each time until it stands still, and higher each time while the jump button is held or pressed as it lands, up to about 2 m.
+_Avoid_: bouncer, jumping mat
+
 **Stamina**:
 How long the beaver can keep running on land. It drains while the beaver runs, and when it is gone the beaver can only walk until a third of it has come back. It comes back whenever the beaver is not running, three times as fast while it gnaws a tree, eating its wood. Swimming, crawling and paddling never use it. Each player has their own, for the visit only.
 _Avoid_: energy, endurance, sprint meter, breath
@@ -270,7 +286,7 @@ _Avoid_: x-ray, occlusion fade, hiding foliage
 
 **Experience**:
 The points a player earns by building with sticks, one for each stick built in, and spends at the shop.
-_Avoid_: XP, coins, money, score (the player card writes "XP" only as the unit after its numbers: "12 / 30 XP")
+_Avoid_: XP, coins (those are the trading post's), money, score (the player card writes "XP" only as the unit after its numbers: "12 / 30 XP")
 
 **Level**:
 How far a player has come, from all the Experience they ever earned; spending Experience at the shop does not lower it. Level 2 takes 20 Experience, each level after 10 more than the one before. The player card shows it.
@@ -289,7 +305,7 @@ The card under the player card: the build goal at hand, its count and how to do 
 _Avoid_: goals panel, mission log
 
 **Saved game**:
-What a player's browser keeps between visits: their experience, outfits, class and goods. The trees, the dam, the lodge and the cache are not part of it: they are the world's work, which only the server keeps.
+What a player's browser keeps between visits: their experience, outfits, class, goods and coins. The trees, the dam, the lodge and the cache are not part of it: they are the world's work, which only the server keeps.
 _Avoid_: save file, progress
 
 **World's work**:

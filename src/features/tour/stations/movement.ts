@@ -1,10 +1,11 @@
-// Walking, running and jumping round the clearing, over a log in the way, and a run out to its far meadow.
+// Walking, running, jumping and the Double jump round the clearing, over a log in the way, and a run out to its far meadow.
 import { placeAll } from "../../../world/place.ts";
+import { JUMP_HEIGHT, WALL_SOLID } from "../../../player/index.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 export const movement = (kit: Kit): Station[] => {
-  const { player, world, walkTo, expect, after, tap, wait, press } = kit;
+  const { player, world, walkTo, expect, after, since, tap, wait, until, press } = kit;
   return [
     ["Walk", async () => {
       const steps = after("footstep");
@@ -22,6 +23,33 @@ export const movement = (kit: Kit): Station[] => {
       const jumped = after("jump"), landed = after("land");
       for (let i = 0; i < 3; i++) { await tap("jump", 0.3); await wait(0.7); }
       expect(jumped() && landed(), "no jump, or no landing");
+    }, "Around the clearing"],
+    // A jump, and at its top Space again: the Double jump takes the feet higher than one jump, but never as high as
+    // the shop's walls keep it out. Space is held, let go and pressed again per physics step, as the game reads a
+    // player's keys: a frame of the fast tour holds up to 0.4 s of steps, and pressed by frames the second press came
+    // well after the top, on the way down.
+    ["Double jump", async () => {
+      await wait(0.5); // settled on the ground
+      const ground = player.feet.y, jumps = since("jump"), landed = after("land");
+      let top = 0, phase: "rise" | "let go" | "again" | "done" = "rise", pressedLanded = false;
+      const stop = kit.everyStep(() => {
+        const { vertical, grounded } = player.motion;
+        top = Math.max(top, player.feet.y - ground);
+        if (phase === "rise" && !grounded && vertical <= 0.3) phase = "let go"; // held to the top: the full jump
+        else if (phase === "let go") { phase = "again"; pressedLanded = grounded || landed(); } // one step let go: the next press is a fresh one
+        else if (phase === "again" && vertical <= 0) phase = "done"; // held to the Double jump's top
+        kit.want.jump = phase === "rise" || phase === "again";
+      });
+      try {
+        await until(() => phase !== "rise", 2, "jumped, never came near the top");
+        await until(() => phase !== "let go", 1, "never pressed Space again");
+        expect(!pressedLanded, "landed before the second press");
+        await until(() => player.motion.grounded && phase === "done", 3, () => `still in the air 3 s after the Double jump, the feet ${(player.feet.y - ground).toFixed(2)} m up`);
+      } finally { stop(); kit.want.jump = false; }
+      expect(jumps() === 2, `${jumps()} jump events, not 2 (a jump and a Double jump)`);
+      expect(landed(), "no landing after the two jumps");
+      expect(top > JUMP_HEIGHT + 0.05, `the feet went up only ${top.toFixed(2)} m, not over one jump's ${JUMP_HEIGHT} m`);
+      expect(top < WALL_SOLID, `the feet went up ${top.toFixed(2)} m, over the shop's walls' ${WALL_SOLID} m`);
     }, "Around the clearing"],
     // The camera follows the beaver, the mouse looks round: a look holds while the beaver stands, and walking on (W
     // and D, half away from the camera) the camera swings round behind it again.

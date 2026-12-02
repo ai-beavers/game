@@ -42,7 +42,14 @@ const BOARD_ACCEL = 3, BOARD_BRAKE = 5; // m/s²: a Hoverboard gets going in abo
 // Jumping: up to JUMP_HEIGHT while Space is held; letting go early cuts the rise.
 const GRAVITY = 18, CUT = 3.5; // m/s², and how much harder it pulls once Space is let go on the way up
 export const JUMP_HEIGHT = 0.6;
-const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT) + GRAVITY / 120; // the half step the fixed steps lose
+/** m/s up that rise `height` m under gravity in the fixed steps (they lose half a step). */
+const riseSpeed = (height: number) => Math.sqrt(2 * GRAVITY * height) + GRAVITY / 120;
+const JUMP_SPEED = riseSpeed(JUMP_HEIGHT);
+// The Double jump: once in the air, a press sets the rise (whatever the fall) to lift DOUBLE_JUMP_HEIGHT more. A jump
+// and a Double jump at its top together must stay under WALL_SOLID, the walls that keep the beaver out (the shop's,
+// src/features/shop/building.ts): lower DOUBLE_JUMP_HEIGHT rather than raise them, their height is set by the camera.
+export const DOUBLE_JUMP_HEIGHT = 0.25, WALL_SOLID = 0.95; // m
+const DOUBLE_JUMP_SPEED = riseSpeed(DOUBLE_JUMP_HEIGHT);
 const MAX_FALL = 20;
 // Water: afloat once the feet are FLOAT_DEPTH deep, then held at HOLD_DEPTH, where the animator's swimming pose
 // has head and back above the surface; back on foot when it touches ground there.
@@ -120,6 +127,10 @@ export interface PlayerControls extends Player {
   readonly sitting: number;
   /** Slaps the tail once in the next step, as the slap key does, when it may (src/features/droppings). */
   slap(): void;
+  /** Sends the beaver up off what it stands on in the next step, to rise `height` m (src/features/trampoline: the mat
+   *  springs it back). Letting go of Space does not cut that rise, and the flight has no Double jump: Space in it is
+   *  for the next landing. Not afloat, on a ride or busy with an action. */
+  bounce(height: number): void;
 }
 
 /** A ride (Player.ride): on the water or on the land. */
@@ -172,6 +183,7 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
   const lift = new Vector3(); // m the picture still lags behind the last steps up (and a climb out of the water)
   let facing = 0, facingBefore = 0, speed = 0, vy = 0, grounded = false, afloat = false, actHeld = false, slapHeld = false, under = false;
   let swimSpeed = SWIM_SPEED; // the Class may change it (PlayerControls.swimSpeed)
+  let bounceTo = 0, flung = false; // m a bounce asked for next step (bounce()); in a bounce's rise, uncut
   let actor: Actor | undefined, aim: number | undefined, ride: Ride | undefined; // aim: where a lasting action turns the beaver
   let hold: PlayerControls["hold"], freeing = false; // freeing: a pickup waits for the paws to be free
   const stamina = newStamina();
@@ -377,7 +389,15 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
     else if (land) afloat = false; // over the land: it stops before the water
     else if (!afloat && (depth > FLOAT_DEPTH || overDeep)) { afloat = true; vy = Math.max(vy, -DIVE_SPEED); } // the water stops a fall: off the basin's drop-off it would sink a metre
     else if (afloat && grounded && depth < FLOAT_DEPTH - 0.02 && !overDeep) afloat = false;
-    if (jumpStarts(jump, dt, grounded, input.jump, !afloat && !busy && slap.progress === 0)) { vy = JUMP_SPEED; grounded = false; }
+    const jumped = jumpStarts(jump, dt, grounded, input.jump, !afloat && !busy && slap.progress === 0, afloat);
+    if (jumped === "jump") { vy = JUMP_SPEED; grounded = false; }
+    else if (jumped === "double") vy = DOUBLE_JUMP_SPEED;
+    if (bounceTo > 0 && !afloat && !ride && !busy) {
+      vy = Math.max(vy, riseSpeed(bounceTo)); grounded = false; flung = true;
+      jump.doubled = true; // no Double jump in a bounce
+    }
+    bounceTo = 0;
+    if (vy <= 0 || afloat || ride) flung = false;
     const diving = stepDive(dive, dt, !!input.dive && act.action !== "gnaw" && (act.action !== "build" || under) && slap.progress === 0, afloat, under);
     if (water) { /* no gravity: the canoe holds it */ }
     else if (afloat) {
@@ -388,7 +408,7 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
       // On walkable ground snap-to-ground keeps it down; pressing into the floor would make the controller stall.
       // On ground steeper than it can climb gravity stays on, and the controller lets it slide.
       if (grounded && vy <= 0 && !steep()) vy = 0;
-      else vy = Math.max(-MAX_FALL, vy - GRAVITY * (vy > 0 && !input.jump ? CUT : 1) * dt);
+      else vy = Math.max(-MAX_FALL, vy - GRAVITY * (vy > 0 && !input.jump && !flung ? CUT : 1) * dt);
     }
 
     // Move the capsule through the world.
@@ -535,6 +555,7 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
     sit(seconds, face) { sitFor = seconds; sitFace = face; },
     get sitting() { return sitFor; },
     slap() { slapAsked = true; },
+    bounce(height) { bounceTo = Number.isFinite(height) ? Math.max(0, height) : 0; },
     get turnTo() { return turnTo; },
     set turnTo(value) { turnTo = value; },
   };

@@ -19,6 +19,9 @@ export interface GameEvents {
   jump: { place: Vector3 };
   /** Touches down; speed is how fast it fell, m/s. */
   land: { place: Vector3; speed: number };
+  /** The Trampoline's mat springs the local beaver back up (src/features/trampoline): rise, m over the mat; pushed:
+   *  Space pushed into the mat as it landed. */
+  bounce: { place: Vector3; rise: number; pushed: boolean };
   /** Starts to float, and stands on the ground again. */
   enterWater: { place: Vector3; speed: number };
   leaveWater: { place: Vector3 };
@@ -51,6 +54,9 @@ export interface GameEvents {
   goalDone: { goal: string; text: string };
   /** From the trade feature (src/features/trade): a good went into the backpack; count: how many of it are in it now. */
   goodTraded: { good: string; count: number };
+  /** From the trade feature: a sale or a purchase at the trading post changed the coins in the backpack; coins: how
+   *  many there are now. */
+  coinsChanged: { coins: number };
   /** From the canoe feature (src/features/canoe): the beaver got into its canoe, and out of it again, onto the bank
    *  or into the water beside it. */
   canoeIn: { place: Vector3 };
@@ -119,12 +125,19 @@ export function createEvents(): Events {
   };
 }
 
+/** m/s: a rise in vertical speed in the air this big is a Double jump (it sets about 3 m/s up). */
+const DOUBLE_RISE = 1.5;
+
 /** Returns a function to call once per physics step, after the player's step. */
 export function watch(motion: Motion, feet: Vector3, events: Events) {
   let before = { ...motion }, steps = 0, side: "L" | "R" = "L";
   return () => {
     const place = feet.clone();
     if (before.grounded && !motion.grounded && motion.vertical > 0.5) events.emit("jump", { place });
+    // The Double jump: in the air (off the ground, out of the water, not on a ride) gravity only ever slows a rise or
+    // speeds a fall, so a clear rise in vertical speed between two steps is the beaver going up a second time.
+    else if (before.airTime > 0 && motion.airTime > 0 && !motion.glide && !motion.paddle
+      && motion.vertical > DOUBLE_RISE && motion.vertical - before.vertical > DOUBLE_RISE) events.emit("jump", { place });
     if (!before.grounded && motion.grounded && motion.swimming < 0.5) events.emit("land", { place, speed: motion.landingSpeed });
     if (before.swimming < 0.5 && motion.swimming >= 0.5) events.emit("enterWater", { place, speed: Math.abs(before.vertical) });
     if (before.swimming >= 0.5 && motion.swimming < 0.5) events.emit("leaveWater", { place });
