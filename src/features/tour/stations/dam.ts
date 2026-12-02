@@ -16,8 +16,7 @@ export const dam = (kit: Kit): Station[] => {
   return [
     ["Fell a tree", async () => {
       const i = standingTrees(needBuild())[0] ?? skip("no tree left");
-      await fell(i);
-      felled = i;
+      felled = await fell(i);
     }, "Dam work"],
     ["Gnaw it into wood", async () => {
       if (felled < 0) return skip("no tree felled this round");
@@ -38,7 +37,7 @@ export const dam = (kit: Kit): Station[] => {
           expect(b.saplings.has(r.i), `no sapling on stump ${r.i} any more, and no tree`);
           return wait(8); // a look at it growing
         }
-        if (r.what === "stands") await fell(r.i);
+        if (r.what === "stands") await fell(r.i, () => undefined); // this tree grown back, no other
         return split(r.i);
       }
       const i = last.treeSplits?.tree, t = () => b.state.trees[i!];
@@ -56,7 +55,7 @@ export const dam = (kit: Kit): Station[] => {
       toAge(REGROW + 10);
       await until(() => !!t()?.grown, 3, `tree ${i} never grew back`);
       await wait(3);
-      await fell(i);
+      await fell(i, () => undefined);
       await until(() => !!t()?.grown?.rest, 10, `tree ${i} never came to rest again`);
       const splits = after("treeSplits");
       b.split(i);

@@ -7,17 +7,14 @@
 //   remote.update(dt);                               once a frame
 //   remote.dispose();
 //
-// It is solid: a kinematic capsule as big as the player's, which the local beaver's character controller walks
-// against but which never pushes it (two kinematic bodies do not meet in the solver) nor any loose thing (its
-// collision groups touch nothing; the controller's queries ask for no groups, so they still see it).
+// It is solid: a kinematic capsule as big as the player's, where it is drawn (remote-body.ts).
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import { createAnimator } from "../../anim/index.ts";
 import { loadBeaver } from "../../beaver/index.ts";
 import type { Beaver } from "../../contracts.ts";
-import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import type { Stage } from "../../engine.ts";
-import { CREATURE, capsule, PhysicsMotionType, type PhysicsBody } from "../../physics.ts";
-import { HEIGHT, RADIUS } from "../../player/index.ts";
+import { HEIGHT } from "../../player/index.ts";
+import { remoteBody } from "./remote-body.ts";
 import { newMotion, slapHits } from "../../player/state.ts";
 import type { Game } from "../../game.ts";
 import type { RemoteLanterns } from "../lantern/remote.ts";
@@ -40,7 +37,8 @@ export function createRemote(stage: Stage, id: number, name: string, lanterns: R
   const sample: number[] = [], motionValues: number[] = [];
   let before = { ...motion };
   let lantern: ReturnType<RemoteLanterns["carry"]> | undefined;
-  let beaver: Beaver | undefined, disposed = false, carry = -1, body: PhysicsBody | undefined;
+  let beaver: Beaver | undefined, disposed = false, carry = -1;
+  const capsule = remoteBody(stage.physics, stage.scene);
   let clock = -1, ticked = performance.now(), doing = "", since = 0;
   const ready = loadBeaver(stage.scene).then((b) => {
     if (disposed) { b.root.dispose(false, true); return undefined; }
@@ -72,13 +70,7 @@ export function createRemote(stage: Stage, id: number, name: string, lanterns: R
       node.setEnabled(true);
       node.position.set(sample[0]!, sample[1]!, sample[2]!);
       node.rotation.set(0, sample[FACING]!, 0);
-      const middle = new Vector3(sample[0]!, sample[1]! + LIFT, sample[2]!);
-      if (!body) {
-        const holder = new TransformNode("remote body", stage.scene);
-        holder.position.copyFrom(middle);
-        // Solid to the beaver's movement and the camera, CREATURE: it pushes nothing.
-        body = stage.physics.body(holder, PhysicsMotionType.ANIMATED, capsule(stage.scene, HEIGHT / 2 - RADIUS, RADIUS), CREATURE);
-      } else body.setTargetTransform(middle, Quaternion.Identity());
+      capsule.at({ x: sample[0]!, y: sample[1]! + LIFT, z: sample[2]! });
       for (let i = MOTION_AT; i < sample.length; i++) motionValues[i - MOTION_AT] = sample[i]!;
       unpackMotion(motionValues, motion);
       // Its tail slap is heard and seen here too: sound, splash and animals listen to the same event as for our own.
@@ -95,13 +87,12 @@ export function createRemote(stage: Stage, id: number, name: string, lanterns: R
     },
 
     /** Its capsule, once it has been seen. */
-    get body() { return body; },
+    get body() { return capsule.body; },
 
     dispose() {
       disposed = true;
       lantern?.dispose();
-      if (body) { const holder = body.transformNode; stage.physics.remove(body); holder.dispose(); }
-      body = undefined;
+      capsule.dispose();
       node.dispose(false, true);
     },
   };
