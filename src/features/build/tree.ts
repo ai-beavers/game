@@ -292,7 +292,7 @@ export function takeTree(stage: Stage, world: World, index: number, regrown = fa
    *  once it lies. */
   const makeBody = (motion: PhysicsMotionType, at: Vector3, turn: Quaternion) => {
     const w = waist();
-    holder = new TransformNode("falling tree", scene);
+    holder = new TransformNode(`${motion === PhysicsMotionType.DYNAMIC ? "falling" : "lying"} tree ${index}`, scene);
     root.position.subtractInPlace(w);
     root.parent = holder;
     holder.position.copyFrom(at);
@@ -320,6 +320,7 @@ export function takeTree(stage: Stage, world: World, index: number, regrown = fa
   };
   /** From here on it lies where it is. */
   const fix = () => {
+    holder!.name = `lying tree ${index}`; // by name in what the tour says is in its way
     body!.setMotionType(PhysicsMotionType.STATIC);
     regroup(body!, SOLID);
   };

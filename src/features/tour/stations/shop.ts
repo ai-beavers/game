@@ -39,7 +39,7 @@ interface ShopDebug {
 const same = (a: Look, b: Look) => (a.headwear ?? "felt") === (b.headwear ?? "felt") && [...a.shirt, ...a.hat].every((v, i) => Math.abs(v - [...b.shirt, ...b.hat][i]!) < 1e-3);
 
 export const shopping = (kit: Kit): Station[] => {
-  const { beaver, player, world, game, want, live, frame, wait, until, walkTo, reach, tap, key, expect, hudText, pond, clear, needBuild, standingTrees, fell } = kit;
+  const { beaver, player, world, game, want, live, frame, wait, until, walkTo, reach, tap, key, expect, hudText, pond, clear, needBuild, standingTrees, fell, split } = kit;
   const panel = () => document.querySelector<HTMLDialogElement>("dialog#shop-panel");
   const button = (label: string) => panel()?.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`) ?? null;
   // The Experience there is to spend, as the Shopkeeper's panel shows it (the player card shows the level instead).
@@ -273,6 +273,9 @@ export const shopping = (kit: Kit): Station[] => {
         expect(bites.length === need, `tree ${tree} fell after ${bites.length} bites, it takes ${need} as without a class`);
         const gnawer = beaverClass("gnawer")!.biteTime, each = (bites.at(-1)! - bites[0]!) / (bites.length - 1);
         expect(Math.abs(each - gnawer) < 0.06, `a Gnawer bites every ${each.toFixed(2)} s, not about ${gnawer} (no class: ${BITE_TIME})`);
+        // And into wood, as a player would use it: left lying, it lies for good where it fell (from the shop's side, across
+        // the foot of a neighbour), and the dam work's beaver cannot get to that one.
+        await split(tree);
 
         // And back to no class: the card shows only the level, the beaver swims and bites as every beaver.
         await toCounter(shop);

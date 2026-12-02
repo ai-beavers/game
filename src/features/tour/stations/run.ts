@@ -31,7 +31,7 @@ const clearOfMushrooms = (p: { x: number; z: number }) => SPOTS.every((s) => Mat
 const LEEWAY = 0.1;
 
 export const runOnAllFours = (kit: Kit): Station[] => {
-  const { player, world, stage, beaver, live, wait, until, rest, walkTo, want, everyStep, build, needBuild, standingTrees, expect } = kit;
+  const { game, player, world, stage, beaver, live, wait, until, rest, walkTo, want, everyStep, build, needBuild, standingTrees, split, expect } = kit;
   const barShown = () => !!(window as { staminaBar?: { shown: boolean } }).staminaBar?.shown;
   /** m a bone is above the feet in this picture. */
   const above = (name: string) => {
@@ -168,6 +168,9 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         if (last && player.motion.action === "gnaw") { took += time - last.time; rose += stamina - last.stamina; } // the step since last
         last = { time, stamina };
       });
+      // Whether this beaver's last bites fell the tree (its bites add up round after round, others' too).
+      let felled = false;
+      const off = game.events.on("buildChange", ({ change, remote }) => { if (!remote && change.type === "fell" && change.tree === i) felled = true; });
       want.act = true;
       try {
         await until(() => player.motion.action === "gnaw", 3, "E at the tree, no gnaw");
@@ -176,10 +179,13 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         expect(took >= 0.3, `it gnawed only ${took.toFixed(2)} s`); // the tree may fall under the last bites
         expect(rose > resting * (1 + GNAW_RATE) / 2, `gnawing ${took.toFixed(2)} s brought back ${rose.toFixed(3)} of its stamina, resting would ${resting.toFixed(3)}`);
         if (live) await wait(1.5); // a moment more to be seen
-      } finally { want.act = false; watch(); }
+      } finally { want.act = false; watch(); off(); }
       // Its stamina full again: the bar goes.
       await rest();
       await until(() => !barShown(), 4, "stamina full again, its bar is still shown");
+      // Felled here, the tree is gnawed into wood, as a player would use it: left lying, it lies wherever it fell (a
+      // lane's way, not the clearing's) for good, across the foot of a neighbour the dam work fells later.
+      if (felled) await split(i);
     }, "Around the clearing"],
   ];
 };
