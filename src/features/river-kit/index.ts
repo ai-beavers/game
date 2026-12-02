@@ -70,13 +70,20 @@ export const create: CreateFeature = async (game) => {
   kit.heading = player.facing;
   const before = { x: kit.x, z: kit.z, heading: kit.heading };
   let height = floor(kit.x, kit.z);
+  // While the beaver flies the Plane (src/features/plane) the kit waits on the ground where it is, and comes after it
+  // once it has landed; a flight ended some other way (a teleport) ends the wait too.
+  let waits = false;
+  events.on("flightStart", () => { waits = true; });
+  events.on("flightEnd", () => { waits = false; });
   Object.assign(window, { riverKit: kit });
 
   return {
     step(dt) {
       Object.assign(before, { x: kit.x, z: kit.z, heading: kit.heading });
       const shook = kit.shaking > 0;
-      step(kit, { x: player.feet.x, z: player.feet.z, land: !player.afloat && !player.riding }, free, dt, Math.random, (game.sky?.dark ?? 0) > DARK, swims(kit.x, kit.z), Math.min(1, Math.max(0, (level() - height) / FLOAT)));
+      if (!player.riding) waits = false;
+      const beaver = waits ? { x: kit.x, z: kit.z, land: false } : { x: player.feet.x, z: player.feet.z, land: !player.afloat && !player.riding };
+      step(kit, beaver, free, dt, Math.random, (game.sky?.dark ?? 0) > DARK, swims(kit.x, kit.z), Math.min(1, Math.max(0, (level() - height) / FLOAT)));
       if (kit.call) events.emit("kitCalls", { place: new Vector3(kit.x, height + TRUNK, kit.z), call: kit.call });
       if (kit.call === "left" || kit.call === "caught") model.say(kit.call); // in its sleep the peep clip opens its mouth
       if (kit.shaking > 0 && !shook) events.emit("kitShakes", { place: new Vector3(kit.x, height + TRUNK, kit.z), seconds: kit.shaking });

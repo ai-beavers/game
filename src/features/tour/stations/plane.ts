@@ -1,6 +1,7 @@
 // The Plane: parked on the meadow east of the pond. With empty paws beside it E offers "Fly"; the beaver climbs in and
 // the plane flies by itself, up over the treetops, once round the clearing inside the bank and back down to the spot
 // it left, where the beaver climbs out beside it. Nothing is offered in the air.
+import { BESIDE } from "../../plane/place.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
@@ -25,7 +26,7 @@ export const plane = (kit: Kit): Station[] => {
       expect(!player.carrying, "wanted to start with empty paws, a stick in them");
       // 1. Beside the cockpit, one side or the other.
       const park = { ...debug.park }, f = { x: Math.sin(park.heading), z: Math.cos(park.heading) };
-      const beside = (side: number) => ({ x: park.x + f.z * 0.9 * side, z: park.z - f.x * 0.9 * side });
+      const beside = (side: number) => ({ x: park.x + f.z * BESIDE * side, z: park.z - f.x * BESIDE * side });
       // Round the pond's south shore and past the trampoline (E offers other things on the way: walking on by them).
       const flies = () => player.offer()?.text === "Fly";
       const go = (x: number, z: number, near: number) => walkTo(x, z, { run: 1, near, arrived: flies, limit: 40, hop: true });

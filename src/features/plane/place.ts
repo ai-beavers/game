@@ -92,10 +92,9 @@ const curve = (a: Point, da: Point, b: Point, db: Point, h: number) => (u: numbe
  *  ahead along its heading (on the grass, then lifting off), a curve onto the loop round the clearing's middle (0, 0)
  *  LOOP m out, once round it, a curve off it back onto the line it took off along, and along that line the other way,
  *  onto the grass and to a stop on the parked spot, where it turns round on its wheels to face the way it was parked.
- *  Its height: a climb to CRUISE m over the parked spot's ground, the loop at that height, a descent. `tune` is for
- *  tools searching the clearing. */
-export function flight(park: Park, heightAt: HeightAt, level: number, tune: { round?: number; climb?: number; straight?: number; on?: number; off?: number } = {}) {
-  const round = tune.round ?? ROUND, climb = tune.climb ?? CLIMB, straight = tune.straight ?? STRAIGHT, on = tune.on ?? ON, off = tune.off ?? OFF;
+ *  Its height: a climb to CRUISE m over the parked spot's ground, the loop at that height, a descent. */
+export function flight(park: Park, heightAt: HeightAt, level: number) {
+  const round = ROUND, climb = CLIMB, straight = STRAIGHT, on = ON, off = OFF;
   const f = forward(park.heading), b = { x: -f.x, z: -f.z };
   const out = { x: park.x + f.x * straight, z: park.z + f.z * straight };
   // The loop's way at angle a round the middle (as a heading), and where it is there.
@@ -169,14 +168,8 @@ export function flight(park: Park, heightAt: HeightAt, level: number, tune: { ro
   };
 
   return {
-    /** rad round the loop between the curves on and off it: a good part of once round. */
-    span,
     /** s from the first roll to the stop. */
     duration: FLIGHT_TIME,
-    /** m of the way, seen from above. */
-    length,
-    /** m/s it flies at, between the run and the roll. */
-    speed,
     /** m (world y) the seat holds round the loop: CRUISE over the parked spot's ground. */
     cruise,
     /** Where it is t s after take-off. */
@@ -191,6 +184,8 @@ export function flight(park: Park, heightAt: HeightAt, level: number, tune: { ro
   };
 }
 
+/** m from the Plane's middle line to where a beaver stands to climb in, beside the cockpit (the tour, window.plane.at). */
+export const BESIDE = 0.9;
 /** m from the Plane's middle line within which the beaver can climb in, beside the cockpit. */
 const NEAR = 1.3;
 /** Whether feet at `feet` are beside the Plane parked at `park`: within NEAR of its middle line, nose to tail. */

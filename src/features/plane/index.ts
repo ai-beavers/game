@@ -13,7 +13,7 @@
 // Debug, for bun shot --eval (window.plane): plane.park (where it stands) · plane.cruise (m its seat holds over the
 // parked spot's ground round the loop) · plane.loop (m from the middle to the loop) · plane.duration (s) ·
 // plane.flying · plane.at() (stands beside it, empty-pawed).
-import { Quaternion } from "@babylonjs/core/Maths/math.vector.js";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder.js";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
@@ -22,7 +22,7 @@ import { box, compound, enable, place, PhysicsMotionType, SOLID } from "../../ph
 import type { CreateFeature } from "../../game.ts";
 import type { Actor, Offer } from "../../player/index.ts";
 import { material, mergeStatic } from "../../world/models.ts";
-import { CRUISE, FLIGHT_TIME, LOOP, SIZE, climbOut, flight, near, parkedPlace, type Fix } from "./place.ts";
+import { BESIDE, CRUISE, FLIGHT_TIME, LOOP, SIZE, climbOut, flight, near, parkedPlace, type Fix } from "./place.ts";
 
 const FLY: Offer = { action: "use", text: "Fly" };
 /** m the feet are set down over the ground climbing out: clear of it. */
@@ -79,7 +79,7 @@ export const create: CreateFeature = (game) => {
     fix = flying.at(0);
     player.ride({ on: "air" });
     player.carry(fix.x, fix.y, fix.z, fix.heading);
-    events.emit("flightStart", { place: player.feet.clone() });
+    events.emit("flightStart", { place: new Vector3(park.x, ground + SIZE.seat, park.z) });
   };
   /** Back in its place, solid again, whatever ended the flight. */
   const parkIt = () => {
@@ -113,7 +113,7 @@ export const create: CreateFeature = (game) => {
       /** Stands beside the cockpit, on its left, facing along it, with empty paws. */
       at() {
         player.drop();
-        const x = park.x + Math.cos(park.heading) * 0.9, z = park.z - Math.sin(park.heading) * 0.9;
+        const x = park.x + Math.cos(park.heading) * BESIDE, z = park.z - Math.sin(park.heading) * BESIDE;
         player.teleport(x, world.heightAt(x, z), z, park.heading);
         player.camera.yaw = park.heading + Math.PI + 0.5;
         return { at: [+x.toFixed(2), +z.toFixed(2)] };
