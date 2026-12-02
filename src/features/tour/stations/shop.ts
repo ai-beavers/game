@@ -19,7 +19,7 @@ import { SWIM_SPEED } from "../../../player/state.ts";
 import type { HouseEvent } from "../../shop/feed.ts";
 import { BUILD_FRIDAYS, dayKey, span, type CalendarEntry, type CalendarWeek } from "../../shop/week.ts";
 import { skip, type Kit } from "../kit.ts";
-import { skull } from "./hat.ts";
+import { SINK, skull } from "./hat.ts";
 import type { Station } from "../live.ts";
 
 /** What the shop feature puts on window for tools (src/features/shop/index.ts); only the part the tour needs. */
@@ -37,8 +37,6 @@ interface ShopDebug {
 }
 
 const same = (a: Look, b: Look) => (a.headwear ?? "felt") === (b.headwear ?? "felt") && [...a.shirt, ...a.hat].every((v, i) => Math.abs(v - [...b.shirt, ...b.hat][i]!) < 1e-3);
-
-const SINK = 0.035; // m the fish hat's underside may reach down the domed crown of the head, as the felt hat's brim may (hat.ts)
 
 export const shopping = (kit: Kit): Station[] => {
   const { beaver, player, world, game, want, live, frame, wait, until, walkTo, reach, tap, key, expect, hudText, pond, clear, needBuild, standingTrees, fell } = kit;

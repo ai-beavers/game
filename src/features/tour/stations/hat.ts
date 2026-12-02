@@ -1,6 +1,7 @@
 // The felt hat every beaver wears: on the head, small, moving with the head, and off and on through beaver.hat.
 // No player input takes the hat off or turns the head alone, so this station uses the beaver contract directly: it
-// switches beaver.hat and nods the head through beaver.pose, as the hat's issue (#32) asks.
+// switches beaver.hat and nods the head through beaver.pose, as the hat's issue (#32) asks. It owns the measuring of
+// headwear against the skull (skull, SINK), which the Shop's fish hat station shares.
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh.js";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
@@ -8,7 +9,8 @@ import type { Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 const NOD = 0.5; // rad the head is nodded to see the hat go with it
-const SINK = 0.035; // m the rim of the tilted brim may reach down the domed crown of the head
+/** m the foot of headwear (the felt hat's tilted brim, the fish hat's underside) may reach down the domed crown. */
+export const SINK = 0.035;
 
 /** The skull in the head's frame, from the coat's skinned vertices (as posed now) at the height of the eyes and above:
  *  its width across, m, and the height of its crown between the ears, m. Shared with the Shop's headwear stations. */
