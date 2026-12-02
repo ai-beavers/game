@@ -18,6 +18,7 @@ import { CACHE, LODGE, live as standing, SLOTS, STICKS, type BuildState } from "
 import { FIRST_RIM } from "../../world/terrain.ts";
 import type { BiteReport } from "../build/tree.ts";
 import { isEnabled } from "../../physics.ts";
+import { FALL, HOLD, RISE } from "../lantern/stow.ts";
 
 const STUCK_TIME = 2.5; // s: moving less than STUCK_MOVE in this long means something is in the way
 const STUCK_MOVE = 0.25;
@@ -32,6 +33,8 @@ export interface BuildDebug {
   fill(n: number): number;
   views: Map<number, { trunkLine(): { from: Vector3; along: Vector3 } | undefined; biteReport(): BiteReport }>;
   saplings: Map<number, unknown>;
+  /** The tree E would gnaw where the beaver stands; undefined: none. */
+  gnaws: number | undefined;
   age(i: number, seconds: number): number | false;
   split(i: number): boolean;
   reset(): void;
@@ -82,7 +85,9 @@ export interface Kit {
   /** m on the ground from the beaver's feet to x, z. */
   flat(x: number, z: number): number;
   walkTo(x: number, z: number, options?: { run?: number; near?: number; arrived?: () => boolean; limit?: number; hop?: boolean }): Promise<void>;
-  reach(action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop?: boolean): Promise<void>;
+  /** Walks to where(attempt) (up to three tries) until E offers `action`; with `text`, only that offer: walking past
+   *  another thing with the same action (the lightbulb's cord on the way to the canoe) does not stop it. */
+  reach(action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop?: boolean, text?: string): Promise<void>;
   /** The last of each event the tour counts. */
   last: Partial<GameEvents>;
   /** Throws why unless ok. */
@@ -102,8 +107,10 @@ export interface Kit {
   /** m south of the pond's middle to swim to (clear of the lodge). */
   clear(): number;
   standingTrees(b: BuildDebug): number[];
-  /** Gnaws tree i down from the clearing's side, checking its Bite shallow and deep, until it lands. */
-  fell(i: number): Promise<void>;
+  /** Gnaws tree i down from the clearing's side, checking its Bite shallow and deep, until it lands. When another
+   *  beaver fells it first, on the way there, it fells `next` instead (default: the nearest standing tree; undefined:
+   *  none, it fails). Resolves to the tree it felled. */
+  fell(i: number, next?: () => number | undefined): Promise<number>;
   split(i: number): Promise<void>;
   /** Sticks lying about, not in the hand nor built in. */
   loose(): Stick[];
@@ -157,6 +164,19 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
   const key = (code: string) => { press(code, "keydown"); press(code, "keyup"); };
   const flat = (x: number, z: number) => Math.hypot(x - player.feet.x, z - player.feet.z);
 
+  /** What a stuck beaver has in front of it on the way to x, z: the nearest collider a ray from its body meets within a
+   *  metre, low and high, for the stuck message ("" when nothing is there). */
+  const inTheWay = (x: number, z: number) => {
+    const d = new Vector3(x - player.feet.x, 0, z - player.feet.z);
+    if (d.lengthSquared() < 1e-4) return "";
+    d.normalize();
+    const hits = [0.1, 0.25, 0.45].flatMap((up) => stage.physics.ray(player.feet.add(new Vector3(0, up, 0)), d, 1) ?? []);
+    const near = hits.sort((a, c) => a.distance - c.distance)[0];
+    // A loose thing by the mesh it carries (a crate, a log, a stick), anything else by its node (solid, remote body).
+    const node = near?.body?.transformNode, name = node?.name === "loose" ? node.getChildMeshes()[0]?.name ?? "loose" : node?.name;
+    return near ? `; in the way: ${name ?? "a collider"} at ${fmt(near.point)}, ${near.distance.toFixed(2)} m ahead` : "; nothing in the way within 1 m";
+  };
+
   /** Walks (or runs) to x, z until near it or `arrived` says so. Stuck the first time on the way, it jumps forward (over
    *  a log, a lying trunk); stuck again, it steps aside, round what is too tall to jump. hop: in
    *  fast mode the way is not what is tested, so it starts HOP metres short of the goal instead. */
@@ -174,7 +194,7 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     try {
       while (!arrived() && flat(x, z) > near) {
         const dt = await frame();
-        if ((t += dt) > limit) throw new Error(`stuck at ${fmt(player.feet)} on the way to ${x.toFixed(1)}, ${z.toFixed(1)}`);
+        if ((t += dt) > limit) throw new Error(`stuck at ${fmt(player.feet)} on the way to ${x.toFixed(1)}, ${z.toFixed(1)}${inTheWay(x, z)}`);
         if ((since += dt) < STUCK_TIME) continue;
         const blocked = Vector3.Distance(player.feet, from) < STUCK_MOVE;
         if (blocked && !jumped) {
@@ -196,15 +216,17 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
   };
 
   /** Goes to what `where` points at until E would do `action` there. where is asked anew for every try (try 0, 1,
-   *  2): a stick or a fallen trunk may have rolled on since. */
-  const reach = async (action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop = false) => {
-    const offers = () => player.offer()?.action === action;
+   *  2): a stick or a fallen trunk may have rolled on since. gone: what it went for is no longer there to do (another
+   *  beaver did it first); then it stops on the way, and the caller says what next. */
+  const reach = async (action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop = false, text?: string, there = () => true, gone = () => false) => {
+    const offers = () => { const o = player.offer(); return o?.action === action && (text === undefined || o.text === text) && there(); }, done = () => offers() || gone();
     let stuck = "";
-    for (let attempt = 0; attempt < 3 && !offers(); attempt++) {
+    for (let attempt = 0; attempt < 3 && !done(); attempt++) {
       const at = where(attempt);
-      await walkTo(at.x, at.z, { near: 0.2, arrived: offers, limit: 15, hop: hop && attempt === 0 }).catch((e: Error) => { stuck = `; ${e.message}`; });
+      await walkTo(at.x, at.z, { near: 0.2, arrived: done, limit: 15, hop: hop && attempt === 0 }).catch((e: Error) => { stuck = `; ${e.message}`; });
     }
-    expect(offers(), `could not get to where E would ${action} (E would: ${player.offer()?.action ?? "nothing"}${stuck})`);
+    if (gone()) return;
+    expect(offers(), `could not get to where E would ${text ? `"${text}"` : action} (E would: ${text ? `"${player.offer()?.text ?? "nothing"}"` : player.offer()?.action ?? "nothing"}${action === "gnaw" || action === "split" ? ` tree ${build()?.gnaws}` : ""}${stuck})`);
   };
 
   const rest = () => until(() => player.stamina >= 1, REST_TIME * 1.5, () => `stood ${REST_TIME * 1.5} s, its stamina came back only to ${player.stamina.toFixed(2)}`);
@@ -215,6 +237,10 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     count[name] = 0;
     events.on(name, (e) => { count[name]++; (last as Record<string, unknown>)[name] = e; });
   }
+  const byTree = { treeFalls: new Map<number, number>(), treeLands: new Map<number, number>(), treeSplits: new Map<number, number>() };
+  for (const name of ["treeFalls", "treeLands", "treeSplits"] as const) events.on(name, ({ tree }) => void byTree[name].set(tree, (byTree[name].get(tree) ?? 0) + 1));
+  /** Whether tree i fell (landed, split) since this was asked: another beaver in the tour's world may fell others. */
+  const treeAfter = (name: keyof typeof byTree, i: number) => { const n = byTree[name].get(i) ?? 0; return () => (byTree[name].get(i) ?? 0) > n; };
   const expect = (ok: boolean, why: string) => { if (!ok) throw new Error(why); };
   const since = (name: EventName) => { const n = count[name]; return () => count[name] - n; };
   const after = (name: EventName) => { const n = since(name); return () => n() > 0; };
@@ -232,17 +258,33 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     const near = (i: number) => Math.hypot(world.trees![i]!.place.x, world.trees![i]!.place.z) < FIRST_RIM;
     return world.trees!.map((_, i) => i).filter((i) => near(i) && standing(b.state.trees[i])?.fell === undefined && !!standing(b.state.trees[i])).sort((a, c) => from(a) - from(c));
   };
-  const fell = async (i: number) => {
+  /** The tree to fell instead when another beaver fells the one it is going to: the nearest standing. */
+  const nextStanding = () => standingTrees(needBuild())[0];
+  const fell = async (i: number, next: () => number | undefined = nextStanding): Promise<number> => {
     const tree = world.trees![i]!;
     // From the side facing the clearing's middle, as build.at(i) does, so it falls outwards.
     const out = new Vector3(-tree.place.x, 0, -tree.place.z).normalize();
     const stand = tree.place.add(out.scale(tree.radius + 0.35));
-    await reach("gnaw", (attempt) => attempt ? tree.place : stand, true).catch((e: Error) => { throw new Error(`tree ${i}: ${e.message}`); });
-    const falls = after("treeFalls"), lands = after("treeLands");
+    // Another beaver in the tour's world (the stream's copy of this page plays the same tour, nearest tree first)
+    // may fell it while this one is on its way: then it lies, and E offers to gnaw it into wood, never to fell it.
+    // Seen falling (or down already), this beaver goes for the next tree, as a player would.
+    const taken = treeAfter("treeFalls", i), down = () => taken() || standing(build()?.state.trees[i])?.fell !== undefined;
+    // Up to this tree, not the first one E would gnaw on the way (a neighbour a step behind it).
+    await reach("gnaw", (attempt) => attempt ? tree.place : stand, true, undefined, () => build()?.gnaws === i, down).catch((e: Error) => { throw new Error(`tree ${i}: ${e.message}`); });
+    if (down()) {
+      const j = next();
+      expect(j !== undefined && j !== i, `tree ${i}: another beaver felled it on the way, and no other tree stands`);
+      return fell(j!, next);
+    }
+    // This tree's fall and landing only: another beaver in the tour's world (a player, the stream's copy of this page
+    // playing the same tour) fells others meanwhile.
+    const falls = treeAfter("treeFalls", i), lands = treeAfter("treeLands", i);
     want.act = true;
     try {
       // The Bite while it deepens, shallow and then deep: drawn, outwards, its rims over the bark's clip, the bark
       // around it whole and opaque (also with the Clear view fading the leaves in the way).
+      // shortcut: with long pictures (?slow=150) the deep Bite may first be seen at depth 1.00, the moment before the
+      // fall, and fails there (fresh wood inwards, a gap at its rims); upgrade when the Bite's geometry at full depth is fixed.
       for (const [depth, name] of BITES) {
         await until(() => falls() || (build()?.views.get(i)?.biteReport().depth ?? 0) >= depth, 15, `gnawed tree ${i} for 15 s, its Bite never got ${name}`);
         expect(!falls(), `tree ${i} fell before its Bite was seen ${name}`);
@@ -251,13 +293,13 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
       }
       await until(falls, 15, `gnawed tree ${i} for 15 s, it still stands`);
     } finally { want.act = false; }
-    expect(last.treeFalls!.tree === i, `tree ${last.treeFalls!.tree} fell, not ${i}`);
     // A crown caught in another tree, or a slow tall one, comes to rest without the "landed" moment; the build feature
     // lays every falling tree to rest within 10 s (tree.ts step), so either ends the fall.
     await until(() => lands() || !!standing(build()?.state.trees[i])?.rest, 12, "the tree fell but never landed nor came to rest");
     // Lying, not still upright on its stump: a tree at rest after 10 s counts as fallen, however it stands.
     const along = build()?.views.get(i)?.trunkLine()?.along;
     expect(!along || along.y < 0.6, `tree ${i} came to rest still standing (its trunk ${(Math.acos(Math.min(1, along?.y ?? 1)) * 180 / Math.PI).toFixed(0)}° off upright)`);
+    return i;
   };
   const checkBite = (i: number, name: string) => {
     const r = needBuild().views.get(i)?.biteReport();
@@ -281,8 +323,8 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     await reach("split", (attempt) => {
       const { from, along } = b.views.get(i)?.trunkLine() ?? { from: world.trees![i]!.place, along: new Vector3() };
       return from.add(along.scale(attempt || Scalar.Clamp(Vector3.Dot(player.feet.subtract(from), along), 0.3, 2)));
-    }, true);
-    const splits = after("treeSplits");
+    }, true, undefined, () => b.gnaws === i);
+    const splits = treeAfter("treeSplits", i);
     want.act = true;
     try { await until(splits, 10, "gnawed the lying tree for 10 s, still whole"); } finally { want.act = false; }
   };
@@ -300,9 +342,10 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
         if (tries >= 2) throw e;
       }
     }
-    const picked = after("pickup");
+    // A good in the paw goes back into the backpack first (Player.hold), a whole reach over the shoulder.
+    const picked = after("pickup"), first = player.hold?.full ? RISE + HOLD + FALL : 0;
     await tap("act");
-    await until(picked, 2, "pressed E at a stick, nothing in the hand");
+    await until(picked, 2 + first, "pressed E at a stick, nothing in the hand");
   };
   // The sticks left may all lie where no beaver gets at them (under a log, in deep water): then a tree is felled for
   // wood. A tree grown back gives only the sticks that are not in the dam (build/rules.ts, used), late in a world's
@@ -317,8 +360,7 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
       try { return await pickUp(); } catch (e) { why = (e as Error).message; }
     }
     for (const i of standingTrees(needBuild())) {
-      await fell(i);
-      await split(i);
+      await split(await fell(i));
       if (loose().some((s) => !passed.has(s))) return pickUp();
     }
     usedUp = true;
