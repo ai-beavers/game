@@ -203,10 +203,14 @@ export const shopping = (kit: Kit): Station[] => {
         await pickClass(shop, "Gnawer");
         await closePanel();
         await leave(shop);
-        const b = needBuild(), tree = standingTrees(b).find((i) => (standing(b.state.trees[i])?.bites ?? 0) === 0) ?? skip("no unbitten tree left");
-        const bites: number[] = [], gnawed = clock();
-        const off = game.events.on("gnaw", (e) => { if (e.tree === tree) bites.push(gnawed.t); });
-        try { await fell(tree); } finally { off(); gnawed.on = false; }
+        const b = needBuild(), unbitten = () => standingTrees(b).find((i) => (standing(b.state.trees[i])?.bites ?? 0) === 0);
+        const first = unbitten() ?? skip("no unbitten tree left");
+        // The bites of each tree: another beaver may fell this one first, and this beaver the next unbitten one.
+        const bitten = new Map<number, number[]>(), gnawed = clock();
+        const off = game.events.on("gnaw", (e) => { bitten.set(e.tree, [...bitten.get(e.tree) ?? [], gnawed.t]); });
+        let tree: number;
+        try { tree = await fell(first, unbitten); } finally { off(); gnawed.on = false; }
+        const bites = bitten.get(tree) ?? [];
         const need = bitesToFell(measure(world.trees![tree]!).radius);
         expect(bites.length === need, `tree ${tree} fell after ${bites.length} bites, it takes ${need} as without a class`);
         const gnawer = beaverClass("gnawer")!.biteTime, each = (bites.at(-1)! - bites[0]!) / (bites.length - 1);
