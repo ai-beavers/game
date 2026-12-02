@@ -11,7 +11,8 @@ export interface Label { x: number; y: number; w: number; h: number }
 export const GAP = 3, MARGIN = 4; // px between labels, and to the screen's edges
 
 /** Each label where it wants to be, unless one before it in the list is there: then it goes up, above that one, until
- *  it is free. Labels only ever move up, so none covers the beaver under it; one pushed past the top stays at the top. */
+ *  it is free. Labels only ever move up, so none covers the beaver under it, and the search ends; one pushed past the top
+ *  stays at the top. */
 export function place(labels: Label[], width: number, height: number): { x: number; y: number }[] {
   const done: { x: number; y: number; w: number; h: number }[] = [];
   for (const l of labels) {
@@ -20,7 +21,11 @@ export function place(labels: Label[], width: number, height: number): { x: numb
     for (let moved = true; moved;) {
       moved = false;
       for (const d of done) {
-        if (x < d.x + d.w + GAP && d.x < x + l.w + GAP && y < d.y + d.h + GAP && d.y < y + l.h + GAP) { y = d.y - GAP - l.h; moved = true; }
+        if (!(x < d.x + d.w + GAP && d.x < x + l.w + GAP && y < d.y + d.h + GAP && d.y < y + l.h + GAP)) continue;
+        // Only ever up: the sums round off, and a tag just above d can still count as on it, one bit too low. Moved
+        // to the same height again, it would hit d for ever and hang the game.
+        const above = d.y - GAP - l.h;
+        if (above < y) { y = above; moved = true; }
       }
     }
     done.push({ x, y, w: l.w, h: l.h });
