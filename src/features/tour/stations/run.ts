@@ -9,6 +9,7 @@ import { WALK_SPEED } from "../../../contracts.ts";
 import { GNAW_RATE, REST_TIME } from "../../../player/stamina.ts";
 import { GROUND, HEAVY, PhysicsShapeType, SOLID, ball, isEnabled } from "../../../physics.ts";
 import { RADIUS } from "../../../player/index.ts";
+import { REACH, SPOTS } from "../../mushrooms/rules.ts";
 import { skip } from "../kit.ts";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import type { Kit } from "../kit.ts";
@@ -18,9 +19,17 @@ const LOWER = 0.15; // m the head must come down to count as on all fours
 const LEG = 3; // m of each run out from the tree and back: short, so the tree is near when the beaver tires
 const BRAKE = 0.6; // s for a tired beaver to slow from a run to a walk
 const GNAW = 0.6; // s of gnawing measured: short, so the stamina is not full before it ends
+// m from every mushroom spot (src/features/mushrooms) a place at the trunk must be: within REACH of one, E eats the
+// mushroom instead of gnawing, and the beaver would go round the trunk for a place to gnaw while its stamina came back.
+// The margin is toTree's near, and a little: where the feet stop.
+const MUSHROOMS = REACH + 0.3;
+const clearOfMushrooms = (p: { x: number; z: number }) => SPOTS.every((s) => Math.hypot(p.x - s.x, p.z - s.z) > MUSHROOMS);
+// m more than the beaver's width a straight way must have beside it: the beaver steers onto that line, it does not
+// walk on it, and a trunk 2 cm beside the line held it up there until its stamina was back.
+const LEEWAY = 0.1;
 
 export const runOnAllFours = (kit: Kit): Station[] => {
-  const { player, world, stage, beaver, live, wait, until, rest, walkTo, want, needBuild, standingTrees, expect } = kit;
+  const { player, world, stage, beaver, live, wait, until, rest, walkTo, want, everyStep, build, needBuild, standingTrees, expect } = kit;
   const barShown = () => !!(window as { staminaBar?: { shown: boolean } }).staminaBar?.shown;
   /** m a bone is above the feet in this picture. */
   const above = (name: string) => {
@@ -57,8 +66,8 @@ export const runOnAllFours = (kit: Kit): Station[] => {
       const along = (a: number) => new Vector3(Math.sin(a), 0, Math.cos(a));
       const ground = (p: Vector3) => new Vector3(p.x, world.heightAt(p.x, p.z) + 0.5, p.z);
       /** Nothing solid (a trunk, a rock, the ground of a hill) on the straight line from a to b, half a metre up, nor
-       *  within the beaver's width of it lower down (a low rock or stump beside the line). */
-      const sweep = ball(stage.scene, RADIUS), low = new Vector3(0, -0.2, 0); // the beaver-wide ball; 0.2 m below the line
+       *  within the beaver's width and LEEWAY of it lower down (a low rock, a stump or a trunk beside the line). */
+      const sweep = ball(stage.scene, RADIUS + LEEWAY), low = new Vector3(0, -0.2, 0); // a beaver-wide ball and more; 0.2 m below the line
       const clear = (a: Vector3, b: Vector3) => {
         const from = ground(a), d = ground(b).subtract(from), length = d.length();
         if (length < 0.2) return true;
@@ -79,20 +88,25 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         const tree = world.trees![t]!, side = (a: number) => tree.place.add(along(a).scale(tree.radius + 0.35));
         if (others().some((o) => Math.hypot(o.x - tree.place.x, o.z - tree.place.z) < 3)) return undefined;
         const towards = Math.atan2(player.feet.x - tree.place.x, player.feet.z - tree.place.z);
-        // The lanes round the trunk, nearest the way it came first; to the lane's near end straight, or else by its far
-        // end, round what stands or lies between.
-        const lanes = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((k) => {
+        // The lanes round the trunk, nearest the way it came first; to the lane's near end straight, or else by a lane's
+        // far end (its own first), round what stands or lies between: the trunk itself, when its mushrooms grow on the
+        // side it came from.
+        const all = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((k) => {
           const heading = towards + k * Math.PI / 6, stand = side(heading), far = stand.add(along(heading).scale(LEG));
           const dry = [0, 0.25, 0.5, 0.75, 1].every((f) => {
             const p = stand.add(along(heading).scale(LEG * f));
             return world.heightAt(p.x, p.z) > world.waterLevel + 0.2;
           });
-          return { k, heading, stand, far, ok: dry && clear(stand, far) && free(stand, far) };
-        }).filter((l) => l.ok);
+          return { k, heading, stand, far, dry, ok: dry && clearOfMushrooms(stand) && clear(stand, far) && free(stand, far) };
+        });
+        const lanes = all.filter((l) => l.ok);
         const direct = lanes.find((l) => Math.abs(l.k) <= 2 && clear(player.feet, l.stand) && free(player.feet, l.stand));
         if (direct) return { i: t, side, heading: direct.heading, stand: direct.stand, far: direct.far, via: undefined };
-        const round = lanes.find((l) => clear(player.feet, l.far) && free(player.feet, l.far));
-        if (round) return { i: t, side, heading: round.heading, stand: round.stand, far: round.far, via: round.far };
+        const reach = (w: Vector3) => clear(player.feet, w) && free(player.feet, w);
+        for (const l of lanes) {
+          const by = [l, ...all.filter((o) => o !== l && o.dry)].find((o) => reach(o.far) && (o === l || (clear(o.far, l.stand) && free(o.far, l.stand))));
+          if (by) return { i: t, side, heading: l.heading, stand: l.stand, far: l.far, via: by.far };
+        }
         return undefined;
       };
       const trees = standingTrees(needBuild());
@@ -101,13 +115,15 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         if (!trees.length) skip("no tree left standing");
         chosen = trees.map(plan).find((p) => !!p);
       } finally { sweep.dispose(); }
-      const { i, side, heading, stand, far, via } = chosen ?? skip(`no standing tree with a clear, dry way to it past the crates and a run beside it (${trees.join(", ")})`);
-      // Round the trunk from there until E would gnaw (a mushroom there, E would eat it); the side that worked first next time.
+      const { i, side, heading, stand, far, via } = chosen ?? skip(`no standing tree with a clear, dry way to it past the crates and a run beside it, away from its mushrooms (${trees.join(", ")})`);
+      // Round the trunk from there until E would gnaw it (not a neighbour on the way), on the sides clear of mushrooms; the
+      // side that worked first next time.
       let best = 0;
       const toTree = async () => {
-        const gnaws = () => player.offer()?.action === "gnaw";
+        const gnaws = () => player.offer()?.action === "gnaw" && build()?.gnaws === i;
         for (const k of [best, 0, 1, -1, 2, -2, 3]) {
           const at = side(heading + k * Math.PI / 3);
+          if (!clearOfMushrooms(at)) continue;
           await walkTo(at.x, at.z, { near: 0.2, arrived: gnaws, limit: 10 }).catch(() => {});
           if (gnaws()) { best = k; return; }
         }
@@ -137,16 +153,23 @@ export const runOnAllFours = (kit: Kit): Station[] => {
       await toTree();
       expect(player.stamina < 0.75, `back at the tree, its stamina is already ${player.stamina.toFixed(2)}`);
       expect(barShown(), `stamina at ${player.stamina.toFixed(2)}, its bar is not shown`);
+      // Counted step by step, the steps it gnawed only: on a busy machine one picture holds several steps, and those after
+      // the tree fell under the last bites (or before the first) rest it at the slower rate.
+      let took = 0, rose = 0, last: { time: number; stamina: number } | undefined;
+      const watch = everyStep(() => {
+        const { time } = player.motion, { stamina } = player;
+        if (last && player.motion.action === "gnaw") { took += time - last.time; rose += stamina - last.stamina; } // the step since last
+        last = { time, stamina };
+      });
       want.act = true;
       try {
         await until(() => player.motion.action === "gnaw", 3, "E at the tree, no gnaw");
-        const start = player.stamina, at = player.motion.time;
-        await until(() => player.motion.action !== "gnaw" || player.motion.time - at >= GNAW, GNAW + 1, "");
-        const took = player.motion.time - at, rose = player.stamina - start, resting = took / REST_TIME;
+        await until(() => player.motion.action !== "gnaw" || took >= GNAW, GNAW + 1, "");
+        const resting = took / REST_TIME;
         expect(took >= 0.3, `it gnawed only ${took.toFixed(2)} s`); // the tree may fall under the last bites
         expect(rose > resting * (1 + GNAW_RATE) / 2, `gnawing ${took.toFixed(2)} s brought back ${rose.toFixed(3)} of its stamina, resting would ${resting.toFixed(3)}`);
         if (live) await wait(1.5); // a moment more to be seen
-      } finally { want.act = false; }
+      } finally { want.act = false; watch(); }
       // Its stamina full again: the bar goes.
       await rest();
       await until(() => !barShown(), 4, "stamina full again, its bar is still shown");
