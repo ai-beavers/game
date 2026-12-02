@@ -9,6 +9,7 @@ import { WALK_SPEED } from "../../../contracts.ts";
 import { GNAW_RATE, REST_TIME } from "../../../player/stamina.ts";
 import { GROUND, HEAVY, PhysicsShapeType, SOLID, ball, isEnabled } from "../../../physics.ts";
 import { RADIUS } from "../../../player/index.ts";
+import { live as standing } from "../../build/rules.ts";
 import { REACH, SPOTS } from "../../mushrooms/rules.ts";
 import { skip } from "../kit.ts";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
@@ -60,7 +61,7 @@ export const runOnAllFours = (kit: Kit): Station[] => {
     }, "Around the clearing"],
     ["Run till tired", async () => {
       if (player.afloat) await walkTo(world.spawn.x, world.spawn.z, { arrived: () => !player.afloat, limit: 40 });
-      // A standing tree near the building site with no other beaver at it (Bots gnaw there too), a run out from it and
+      // A standing tree in the first clearing with no other beaver at it (Bots gnaw there too), a run out from it and
       // back on dry land, and a way to that in a straight line, past what stands and the boxes the beaver would shove.
       const others = () => [...((window as { net?: { remotes: Map<number, { node: TransformNode }> } }).net?.remotes.values() ?? [])]
         .filter((r) => r.node.isEnabled()).map((r) => r.node.position);
@@ -111,7 +112,10 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         }
         return undefined;
       };
-      const trees = standingTrees(needBuild());
+      // Farthest from the building site first: the tour's own tree work ("Fell a tree", wood for the dam) takes the
+      // nearest first, and another page in the tour's world felled that one while this beaver ran, so that back at it
+      // E would gnaw nothing, or stood at it, so that this one went round the trunk while its stamina came back.
+      const trees = standingTrees(needBuild()).reverse();
       let chosen: ReturnType<typeof plan>;
       try {
         if (!trees.length) skip("no tree left standing");
@@ -129,7 +133,8 @@ export const runOnAllFours = (kit: Kit): Station[] => {
           await walkTo(at.x, at.z, { near: NEAR, arrived: gnaws, limit: 10 }).catch(() => {});
           if (gnaws()) { best = k; return; }
         }
-        expect(false, `went round tree ${i}, E would never gnaw it (E would: ${player.offer()?.action ?? "nothing"})`);
+        const fell = standing(build()?.state.trees[i])?.fell !== undefined ? `; tree ${i} fell meanwhile` : "";
+        expect(false, `went round tree ${i}, E would never gnaw it (E would: ${player.offer()?.action ?? "nothing"}${fell})`);
       };
       // By the lane's far end, when that is the way round: a point on the way, near enough, as toTree's tries are.
       if (via) await walkTo(via.x, via.z, { near: 1, limit: 20 }).catch(() => {});
