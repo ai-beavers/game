@@ -25,24 +25,27 @@ export const movement = (kit: Kit): Station[] => {
       expect(jumped() && landed(), "no jump, or no landing");
     }, "Around the clearing"],
     // A jump, and at its top Space again: the Double jump takes the feet higher than one jump, but never as high as
-    // the shop's walls keep it out.
+    // the shop's walls keep it out. Space is held, let go and pressed again per physics step, as the game reads a
+    // player's keys: a frame of the fast tour holds up to 0.4 s of steps, and pressed by frames the second press came
+    // well after the top, on the way down.
     ["Double jump", async () => {
       await wait(0.5); // settled on the ground
       const ground = player.feet.y, jumps = since("jump"), landed = after("land");
-      let top = 0;
-      const stop = kit.everyStep(() => { top = Math.max(top, player.feet.y - ground); });
-      const hold = async (seconds: number) => {
-        kit.want.jump = true;
-        try { await wait(seconds); } finally { kit.want.jump = false; }
-        await kit.frame(); // let go for a step: the next press is a fresh one
-      };
+      let top = 0, phase: "rise" | "let go" | "again" | "done" = "rise", pressedLanded = false;
+      const stop = kit.everyStep(() => {
+        const { vertical, grounded } = player.motion;
+        top = Math.max(top, player.feet.y - ground);
+        if (phase === "rise" && !grounded && vertical <= 0.3) phase = "let go"; // held to the top: the full jump
+        else if (phase === "let go") { phase = "again"; pressedLanded = grounded || landed(); } // one step let go: the next press is a fresh one
+        else if (phase === "again" && vertical <= 0) phase = "done"; // held to the Double jump's top
+        kit.want.jump = phase === "rise" || phase === "again";
+      });
       try {
-        await hold(0.3); // held: the full jump
-        await until(() => player.motion.vertical <= 0.3 || player.motion.grounded, 2, "jumped, never came near the top");
-        expect(!player.motion.grounded && !landed(), "landed before the second press");
-        await hold(0.3);
-        await until(() => player.motion.grounded, 3, () => `still in the air 3 s after the Double jump, the feet ${(player.feet.y - ground).toFixed(2)} m up`);
-      } finally { stop(); }
+        await until(() => phase !== "rise", 2, "jumped, never came near the top");
+        await until(() => phase !== "let go", 1, "never pressed Space again");
+        expect(!pressedLanded, "landed before the second press");
+        await until(() => player.motion.grounded && phase === "done", 3, () => `still in the air 3 s after the Double jump, the feet ${(player.feet.y - ground).toFixed(2)} m up`);
+      } finally { stop(); kit.want.jump = false; }
       expect(jumps() === 2, `${jumps()} jump events, not 2 (a jump and a Double jump)`);
       expect(landed(), "no landing after the two jumps");
       expect(top > JUMP_HEIGHT + 0.05, `the feet went up only ${top.toFixed(2)} m, not over one jump's ${JUMP_HEIGHT} m`);
