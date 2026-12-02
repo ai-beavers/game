@@ -22,10 +22,11 @@ const GNAW = 0.6; // s of gnawing measured: short, so the stamina is not full be
 // m from every mushroom spot (src/features/mushrooms) a place at the trunk must be: within REACH of one, E eats the
 // mushroom instead of gnawing, and the beaver would go round the trunk for a place to gnaw while its stamina came back.
 // The margin is toTree's near, and a little: where the feet stop.
-const MUSHROOMS = REACH + 0.3;
+const NEAR = 0.2; // m from a place at the trunk at which toTree's walk stops
+const MUSHROOMS = REACH + NEAR + 0.1;
 const clearOfMushrooms = (p: { x: number; z: number }) => SPOTS.every((s) => Math.hypot(p.x - s.x, p.z - s.z) > MUSHROOMS);
 // m more than the beaver's width a straight way must have beside it: the beaver steers onto that line, it does not
-// walk on it, and a trunk 2 cm beside the line held it up there until its stamina was back.
+// walk on it, and a trunk 1.5 cm beside the line held it up there until its stamina was back.
 const LEEWAY = 0.1;
 
 export const runOnAllFours = (kit: Kit): Station[] => {
@@ -84,6 +85,8 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         const dx = b.x - a.x, dz = b.z - a.z, t = Scalar.Clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
         return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) > RADIUS + Math.hypot(half.x, half.z) + 0.2; // m
       });
+      /** A way the beaver can walk straight from a to b: nothing solid in it, no box to shove. */
+      const way = (a: Vector3, b: Vector3) => clear(a, b) && free(a, b);
       const plan = (t: number) => {
         const tree = world.trees![t]!, side = (a: number) => tree.place.add(along(a).scale(tree.radius + 0.35));
         if (others().some((o) => Math.hypot(o.x - tree.place.x, o.z - tree.place.z) < 3)) return undefined;
@@ -97,14 +100,13 @@ export const runOnAllFours = (kit: Kit): Station[] => {
             const p = stand.add(along(heading).scale(LEG * f));
             return world.heightAt(p.x, p.z) > world.waterLevel + 0.2;
           });
-          return { k, heading, stand, far, dry, ok: dry && clearOfMushrooms(stand) && clear(stand, far) && free(stand, far) };
+          return { k, heading, stand, far, dry, ok: dry && clearOfMushrooms(stand) && way(stand, far) };
         });
         const lanes = all.filter((l) => l.ok);
-        const direct = lanes.find((l) => Math.abs(l.k) <= 2 && clear(player.feet, l.stand) && free(player.feet, l.stand));
+        const direct = lanes.find((l) => Math.abs(l.k) <= 2 && way(player.feet, l.stand));
         if (direct) return { i: t, side, heading: direct.heading, stand: direct.stand, far: direct.far, via: undefined };
-        const reach = (w: Vector3) => clear(player.feet, w) && free(player.feet, w);
         for (const l of lanes) {
-          const by = [l, ...all.filter((o) => o !== l && o.dry)].find((o) => reach(o.far) && (o === l || (clear(o.far, l.stand) && free(o.far, l.stand))));
+          const by = [l, ...all.filter((o) => o !== l && o.dry)].find((o) => way(player.feet, o.far) && (o === l || way(o.far, l.stand)));
           if (by) return { i: t, side, heading: l.heading, stand: l.stand, far: l.far, via: by.far };
         }
         return undefined;
@@ -124,7 +126,7 @@ export const runOnAllFours = (kit: Kit): Station[] => {
         for (const k of [best, 0, 1, -1, 2, -2, 3]) {
           const at = side(heading + k * Math.PI / 3);
           if (!clearOfMushrooms(at)) continue;
-          await walkTo(at.x, at.z, { near: 0.2, arrived: gnaws, limit: 10 }).catch(() => {});
+          await walkTo(at.x, at.z, { near: NEAR, arrived: gnaws, limit: 10 }).catch(() => {});
           if (gnaws()) { best = k; return; }
         }
         expect(false, `went round tree ${i}, E would never gnaw it (E would: ${player.offer()?.action ?? "nothing"})`);
