@@ -19,7 +19,7 @@ export const hotbar = (kit: Kit): Station[] => {
     await until(() => {
       most = Math.max(most, player.motion.reachBack ?? 0);
       return trade().held === wanted && most > 0.9 && !player.motion.reachBack;
-    }, 5, `${why}: the paw holds ${trade().held ?? "nothing"} (reached ${most.toFixed(2)} of the way to the backpack)`);
+    }, 5, () => `${why}: the paw holds ${trade().held ?? "nothing"} (reached ${most.toFixed(2)} of the way to the backpack)`);
   };
   const trade = () => (window as { trade?: TradeDebug }).trade ?? skip("no trade feature");
   return [

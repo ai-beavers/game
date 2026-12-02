@@ -51,6 +51,7 @@ import { hotbar } from "./stations/hotbar.ts";
 import { baking } from "./stations/bakery.ts";
 import { crafting } from "./stations/workbench.ts";
 import { lightbulb } from "./stations/lightbulb.ts";
+import { dance } from "./stations/dance.ts";
 import { sitAndCrawl } from "./stations/sit-crawl.ts";
 import { runOnAllFours } from "./stations/run.ts";
 import { shopping } from "./stations/shop.ts";
@@ -68,7 +69,7 @@ import { riverKit } from "./stations/river-kit.ts";
 import { trampoline } from "./stations/trampoline.ts";
 
 // ---- the stations, in order ----
-const STATIONS = [movement, clearView, runOnAllFours, dam, topTen, levels, trading, hotbar, baking, crafting, lightbulb, pondPatrol, anger, hat, sitAndCrawl, shopping, canoeing, hoverboarding, trampoline, racing, flag, mrsBeaver, reading, mushrooms, oldBeaver, meeting, riverKit, stare, skyWatch, hud, controls, views, firstSteps];
+const STATIONS = [movement, clearView, runOnAllFours, dam, topTen, levels, trading, hotbar, baking, crafting, lightbulb, pondPatrol, dance, anger, hat, sitAndCrawl, shopping, canoeing, hoverboarding, trampoline, racing, flag, mrsBeaver, reading, mushrooms, oldBeaver, meeting, riverKit, stare, skyWatch, hud, controls, views, firstSteps];
 
 const PAUSE = 1.2; // s between stations
 const FAST = 4; // ?tour=fast: the world runs this many times faster than real time (stage.timeScale)
@@ -81,7 +82,7 @@ export const create: CreateFeature = (game) => {
   const { player, world, stage, events } = game, fast = mode === "fast";
   if (fast) stage.timeScale = FAST;
   // A feature run may request prerequisite stations followed by the new behavior.
-  const requested = params.getAll("station");
+  const requested = params.getAll("station"), slow = Number(params.get("slow") ?? 0);
   const kit = createKit(game, mode, requested);
   const { want, build, pond, standingTrees, loose, regrowing, wait } = kit;
 
@@ -230,6 +231,9 @@ export const create: CreateFeature = (game) => {
         const behind = player.facing + Math.PI, turn = Math.atan2(Math.sin(behind - player.camera.yaw), Math.cos(behind - player.camera.yaw));
         player.camera.yaw += turn * Math.min(1, dt * 1.2);
       }
+      // ?slow=ms: up to that much more real time for each picture, at random, as on a busy machine; the fast tour's
+      // pictures then hold up to 0.4 s of the game (engine.ts run), so a station that samples once a picture shows it.
+      for (const until = performance.now() + slow * Math.random(); performance.now() < until;) { /* busy */ }
       kit.resume(dt);
     },
   };

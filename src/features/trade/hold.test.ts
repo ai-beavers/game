@@ -67,3 +67,14 @@ test("a good used up at the workbench leaves the paw at once; another good in th
   useUp(h, ["feather", "shell"]);
   expect([h.held, h.want, h.at, h.reach]).toEqual([undefined, undefined, undefined, 0]);
 });
+
+test("long pictures still show the paw at the backpack in the one where the good changes hands", () => {
+  // A slow machine in the fast tour: 0.4 s of the game in each picture, longer than the paw stays up there.
+  for (const step of [0.4, 0.34, 0.25]) {
+    const h = newHold();
+    h.want = "pinecone";
+    let swapped: number | undefined;
+    for (let t = 0; t < 3 && swapped === undefined; t += step) { stepHold(h, step, false); if (h.held) swapped = h.reach; }
+    expect(swapped).toBe(1);
+  }
+});
