@@ -742,3 +742,82 @@ export function striderShape(): Shape {
       }`,
   };
 }
+
+// ---- the Canoe elephant: a grey calf sitting in a canoe, 0.95 m tall from its floor ---------------------------------
+// Placed as his hull is (src/features/canoe/hull.ts): the origin on the water line amidships, +z the bow, metres.
+// anim: x paddle phase, y how hard he paddles (0: the paddle held still across), z trunk 0 hanging … 1 raised (it
+// curls up, more towards the tip), w ears' phase. Parts: 0 body and head, 1 left ear, 2 right ear, 3 trunk, 4 forelegs,
+// 5 the paddle (double-bladed, held across in both forefeet).
+
+const TRUNK_ROOT = [0, 0.64, 0.25] as const, TRUNK_LENGTH = 0.36;
+const PADDLE_AT = [0, 0.39, 0.31] as const, SHOULDER = 0.17;
+
+export function elephantShape(): Shape {
+  const grey = C(0x606269), dark = C(0x474950), pale = C(0x7a7c83), pink = C(0xc49a9c), ivory = C(0xeee6d2), black = C(0x15151a);
+  const wood = C(0xc49a62), blade = C(0x2f6f8a);
+  const skin: Paint = (p, n, out) => {
+    Color3.LerpToRef(grey, dark, smooth(n.y, 0.5, 1) * 0.45, out);
+    Color3.LerpToRef(out, pale, smooth(-n.y, 0.2, 0.8) * 0.6, out);
+    Color3.LerpToRef(out, dark, 0.12 * streak(p.y, p.x, 0.4), out); // wrinkles
+  };
+  const ear = (side: number) => ellipsoid([0.022, 0.2, 0.17], [side * 0.23, 0.71, 0.03], [14, 10], side > 0 ? 1 : 2,
+    (_p, n, out) => void (n.z > 0.25 ? out.copyFrom(pink) : skin(_p, n, out)), {
+      turn: [0.1, side * 0.35, side * 0.15], bend: (p) => { p.z += 0.12 * p.y * p.y; }, // a little cupped
+    });
+  const trunk: [number, number, number][] = [[0, 0.64, 0.25], [0, 0.56, 0.32], [0, 0.47, 0.37], [0, 0.39, 0.41], [0, 0.315, 0.425]];
+  const radii = [0.062, 0.052, 0.044, 0.037, 0.032];
+  const arm = (side: number) => [
+    rod([side * SHOULDER, 0.5, 0.06], [side * 0.19, PADDLE_AT[1], PADDLE_AT[2]], 0.068, 0.056, 4, skin),
+    ellipsoid([0.062, 0.06, 0.055], [side * 0.19, PADDLE_AT[1], PADDLE_AT[2]], [10, 8], 4, (p, n, out) => {
+      skin(p, n, out);
+      if (n.z > 0.6 && Math.sin(p.x * 120) > 0.3) out.copyFrom(ivory); // toenails
+    }),
+  ];
+  const paddleBlade = (side: number) => ellipsoid([0.13, 0.075, 0.014], [side * 0.68, PADDLE_AT[1], PADDLE_AT[2]], [10, 6], 5, flat(blade));
+  return {
+    name: "elephant",
+    lit: true,
+    geometry: merge([
+      // Sitting on the canoe's floor: a round rump, the chest over it, a big head on top.
+      ellipsoid([0.25, 0.24, 0.29], [0, 0.17, -0.08], [18, 12], 0, skin, { bend: (p) => { if (p.y < 0) p.y *= 0.55; } }),
+      ellipsoid([0.2, 0.2, 0.19], [0, 0.43, 0.0], [16, 12], 0, skin),
+      ellipsoid([0.19, 0.18, 0.17], [0, 0.7, 0.1], [18, 14], 0, skin, { bend: (p) => { if (p.y > 0) p.z *= 1 - 0.15 * p.y; } }),
+      ellipsoid([0.024, 0.03, 0.016], [0.085, 0.76, 0.245], [8, 6], 0, flat(black), { turn: [0, 0.35, 0] }),
+      ellipsoid([0.024, 0.03, 0.016], [-0.085, 0.76, 0.245], [8, 6], 0, flat(black), { turn: [0, -0.35, 0] }),
+      rod([0.065, 0.6, 0.24], [0.08, 0.55, 0.33], 0.018, 0.008, 0, flat(ivory)),
+      rod([-0.065, 0.6, 0.24], [-0.08, 0.55, 0.33], 0.018, 0.008, 0, flat(ivory)),
+      ear(1), ear(-1),
+      ...trunk.slice(1).map((b, i) => rod(trunk[i]!, b, radii[i]!, radii[i + 1]!, 3, skin)),
+      ellipsoid([0.034, 0.012, 0.034], [0, 0.31, 0.425], [8, 4], 3, (_p, n, out) => void (n.y < -0.5 ? out.copyFrom(dark) : skin(_p, n, out))),
+      ...arm(1), ...arm(-1),
+      rod([-0.62, PADDLE_AT[1], PADDLE_AT[2]], [0.62, PADDLE_AT[1], PADDLE_AT[2]], 0.017, 0.017, 5, flat(wood)),
+      paddleBlade(1), paddleBlade(-1),
+    ]),
+    pose: /* glsl */`
+      mat3 paddle(vec4 anim) { return rotY(cos(anim.x) * 0.35 * anim.y) * rotZ(sin(anim.x) * 0.8 * anim.y); }
+      void pose(float part, vec4 anim, vec4 more, inout vec3 p, inout vec3 n) {
+        vec3 grip = vec3(${PADDLE_AT.join(", ")});
+        if (part > 4.5) turnAround(paddle(anim), grip, p, n);
+        else if (part > 3.5) {
+          // The forefeet hold the paddle and go with it; the shoulders stay.
+          float side = p.x > 0.0 ? 1.0 : -1.0;
+          vec3 q = p, m = n;
+          turnAround(paddle(anim), grip, q, m);
+          float w = clamp(length(p - vec3(side * ${SHOULDER}, 0.5, 0.06)) / 0.26, 0.0, 1.0);
+          p = mix(p, q, w); n = mix(n, m, w);
+        } else if (part > 2.5) {
+          // Raised, the trunk curls up from its root, more towards the tip; hanging, it sways a little.
+          vec3 root = vec3(${TRUNK_ROOT.join(", ")});
+          float s = clamp(length(p - root) / ${TRUNK_LENGTH}, 0.0, 1.0);
+          float a = anim.z * (1.0 + 1.6 * s) + sin(anim.w * 0.7) * 0.12 * s * (1.0 - anim.z);
+          turnAround(rotX(-a), root, p, n);
+        } else if (part > 0.5) {
+          float side = part < 1.5 ? 1.0 : -1.0;
+          turnAround(rotY(side * (sin(anim.w) * 0.18 - 0.45 * anim.z)), vec3(side * 0.16, 0.71, 0.03), p, n); // spread wide as he trumpets
+        }
+        // The head goes up a little with the trunk.
+        if (part < 3.5) turnAround(rotX(-0.18 * anim.z * smoothstep(0.45, 0.62, p.y)), vec3(0.0, 0.55, 0.0), p, n);
+        n = normalize(n);
+      }`,
+  };
+}

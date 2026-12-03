@@ -82,7 +82,7 @@ test("every sound, the tail slap's crack and thump among them, makes sources tha
 const BANDS: [low: number, high: number, names: string[]][] = [
   [-16, -9, ["fanfare", "chime"]], // milestones: the loudest, a few LU over the scene
   [-20, -11, ["slap", "splash", "crash", "crack", "creak"]], // the alarm and the big moments
-  [-27, -17, ["land", "thump", "shake", "bite", "place", "drop", "pickup", "jump", "boing", "murmur", "squeak", "chirp"]], // the beaver at work, the Old Beaver's murmur, the River kit's calls
+  [-27, -17, ["land", "thump", "shake", "bite", "place", "drop", "pickup", "jump", "boing", "murmur", "squeak", "chirp", "trumpet"]], // the beaver at work, the Old Beaver's murmur, the River kit's calls, the Canoe elephant's trumpet
   [-30, -22, ["stepGrass", "stepShore", "stepWater", "paddle"]], // under the ambience
   [-41, -22, ["owl", "deer", "cricket", "frog", "tick", "plip", "bird", "lap", "crackle", "doze"]], // the world around, far off or many, and the River kit asleep
 ];

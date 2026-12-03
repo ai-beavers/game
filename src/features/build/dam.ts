@@ -25,7 +25,7 @@ import type { World } from "../../contracts.ts";
 import type { Stage } from "../../engine.ts";
 import { hull as hullOf, place, SOLID, type PhysicsBody } from "../../physics.ts";
 import { fbm, seeded } from "../../world/noise.ts";
-import { CACHE_AT, cachePlan, DAM, damPlan, LODGE, moundHeight, mudHeight, MUD_SINK, crestHeight, SLOTS, STICKS } from "./rules.ts";
+import { CACHE_AT, cachePlan, DAM, damPlan, LODGE, LODGE_PLACE, moundHeight, mudHeight, MUD_SINK, crestHeight, SLOTS, STICKS } from "./rules.ts";
 
 export function createDam(stage: Stage, world: World) {
   const { scene, physics } = stage, site = world.site!, pond = world.pond!;
@@ -93,7 +93,7 @@ export function createDam(stage: Stage, world: World) {
   };
 
   // ---- the lodge --------------------------------------------------------------------------------------------------
-  const lodgeAt = new Vector3(pond.x, 0, pond.z).add(across.scale(0.6));
+  const lodgeAt = new Vector3(pond.x, 0, pond.z).add(across.scale(LODGE_PLACE.off));
   let lodge: ReturnType<typeof buildLodge> | undefined;
   const lodgeRoot = () => (lodge ??= buildLodge()).root;
   /** Where the k-th stick the beaver brings goes on the lodge, around it from the roof down, so each lands just above
@@ -101,7 +101,7 @@ export function createDam(stage: Stage, world: World) {
   const lodgeSlot = (k: number) => {
     const a = k * 2.4 + 0.5, h = 0.95 - 0.27 * Math.min(1, k / (LODGE - 1)), r = Math.sqrt(1 - h * h);
     return {
-      position: new Vector3(Math.cos(a) * r * 1.3, h * 2, Math.sin(a) * r * 1.3),
+      position: new Vector3(Math.cos(a) * r * LODGE_PLACE.radius, h * 2, Math.sin(a) * r * LODGE_PLACE.radius),
       quaternion: Quaternion.FromEulerAngles(0.35 + 0.3 * (k % 2), -a + Math.PI / 2 + (k % 3 - 1) * 0.5, 0),
     };
   };
