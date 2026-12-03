@@ -37,6 +37,7 @@ import { movement } from "./stations/movement.ts";
 import { clearView } from "./stations/clear-view.ts";
 import { dam } from "./stations/dam.ts";
 import { topTen } from "./stations/top-ten.ts";
+import { organizers } from "./stations/organizers.ts";
 import { pondPatrol } from "./stations/pond.ts";
 import { anger } from "./stations/anger.ts";
 import { skyWatch } from "./stations/sky.ts";
@@ -70,7 +71,7 @@ import { riverKit } from "./stations/river-kit.ts";
 import { trampoline } from "./stations/trampoline.ts";
 
 // ---- the stations, in order ----
-const STATIONS = [movement, clearView, runOnAllFours, dam, topTen, levels, trading, hotbar, baking, crafting, lightbulb, pondPatrol, dance, anger, hat, sitAndCrawl, shopping, canoeing, hoverboarding, plane, trampoline, racing, flag, mrsBeaver, reading, mushrooms, oldBeaver, meeting, riverKit, stare, skyWatch, hud, controls, views, firstSteps];
+const STATIONS = [movement, clearView, runOnAllFours, dam, topTen, organizers, levels, trading, hotbar, baking, crafting, lightbulb, pondPatrol, dance, anger, hat, sitAndCrawl, shopping, canoeing, hoverboarding, plane, trampoline, racing, flag, mrsBeaver, reading, mushrooms, oldBeaver, meeting, riverKit, stare, skyWatch, hud, controls, views, firstSteps];
 
 const PAUSE = 1.2; // s between stations
 const FAST = 4; // ?tour=fast: the world runs this many times faster than real time (stage.timeScale)
