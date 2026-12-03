@@ -11,6 +11,7 @@
 // everything inside the rim.
 // The `threat` is the beaver; each kind flees from it in its own way. Splashes (frog jumps, fish darting, ducks
 // rushing) are pushed into `splashes` for whoever draws rings. startle() is a tail slap's alarm: all of them at once.
+import { DEPTH, DRAFT } from "../canoe/place.ts";
 
 export interface Land {
   heightAt(x: number, z: number): number;
@@ -832,7 +833,7 @@ export interface Elephant {
 export interface Keep { lodge?: { x: number; z: number; r: number }; canoe?: { x: number; z: number; heading: number; riding?: boolean } }
 
 const HALF_HULL = 0.9; // m from the hull's middle to where bow and stern still need water under them
-const HULL_DEPTH = 0.25, END_DEPTH = 0.12; // m of water under the middle and under the ends
+const HULL_DEPTH = DEPTH, END_DEPTH = DRAFT; // m of water under the middle and under the ends, as the player's canoe
 const LODGE_GAP = 0.35; // m between his hull and the lodge's edge (half his beam and a little)
 const CANOE_GAP = 0.7; // m between the middle lines of the two hulls: their beams and a little
 const SWING = 1.55; // m from a paddled canoe's middle: its stern turning about the beaver's seat, his half beam, a little

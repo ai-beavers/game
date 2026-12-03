@@ -260,7 +260,6 @@ const LONG = 120_000;
 
 describe("the canoe elephant", () => {
   const LODGE = { x: POND.x + 0.6, z: POND.z, r: 1.3 };
-  /** The ends and middle of his hull, 2 m long. */
   /** Which of the pond's eight sectors he is in. */
   const sector = (e: Elephant) => Math.floor((Math.atan2(e.z - POND.z, e.x - POND.x) + Math.PI) / (Math.PI / 4)) % 8;
   /** How far apart the outlines of two 2 m hulls are, beam 0.6 m amidships and narrowing to bow and stern as the
@@ -269,9 +268,10 @@ describe("the canoe elephant", () => {
   const outline = (c: { x: number; z: number; heading: number }) => Array.from({ length: 17 }, (_, i) => {
     const u = -1 + i / 8;
     return { x: c.x + Math.sin(c.heading) * u, z: c.z + Math.cos(c.heading) * u, w: half(u) };
-  }, LONG);
+  });
   const clearance = (a: { x: number; z: number; heading: number }, b: { x: number; z: number; heading: number }) =>
     Math.min(...outline(a).flatMap((p) => outline(b).map((q) => Math.hypot(p.x - q.x, p.z - q.z) - p.w - q.w)));
+  /** The ends and middle of his hull, 2 m long. */
   const hull = (e: Elephant) => [-1, -0.5, 0, 0.5, 1].map((k) => ({ x: e.x + Math.sin(e.heading) * k * 0.9, z: e.z + Math.cos(e.heading) * k * 0.9 }));
 
   test("paddles round the pond, on open water, off the shore and clear of the lodge", () => {

@@ -5,6 +5,7 @@ import { Scene } from "@babylonjs/core/scene.js";
 import { material } from "../../world/models.ts";
 import { buildHull } from "../canoe/hull.ts";
 import { SEAT, launch } from "../canoe/place.ts";
+import { LODGE_PLACE } from "../build/rules.ts";
 import { hex } from "../../world/color.ts";
 // The "life" feature: the animals of the clearing that notice the beaver. A school of fish in the pond, songbirds on the
 // ground and on logs, two birds of prey circling high, butterflies over the meadow, dragonflies over the reeds, frogs
@@ -55,10 +56,15 @@ const DEER_SIZE = 1.35, OWL_SIZE = 3.4;
 // life, so they read on a stream.
 const MINNOW_SIZE = 1.3, PIKE_SIZE = 0.75, CARP_SIZE = 0.5, CRAYFISH_SIZE = 1.3, MUSSEL_SIZE = 1.2, SNAIL_SIZE = 1.4, STRIDER_SIZE = 1.8;
 const NEAR_POND = 10; // m from the pond's edge: closer than this, the pond's own animals are stepped and drawn
-// The lodge, as src/features/build/dam.ts places it (0.6 m off the pond's middle, away from the building site), and how
-// far its mound reaches: the Canoe elephant keeps clear of it, built or not.
-const LODGE_AT = (() => { const dx = POND.x - SITE.x, dz = POND.z - SITE.z, d = Math.hypot(dx, dz); return { x: POND.x + dx / d * 0.6, z: POND.z + dz / d * 0.6, r: 1.3 }; })();
-/** What the canoe feature puts on window (src/features/canoe): where the player's canoe is. */
+// The lodge, where src/features/build/dam.ts places it, and how far it reaches: the Canoe elephant keeps clear of it,
+// built or not.
+const LODGE_AT = (() => {
+  const dx = POND.x - SITE.x, dz = POND.z - SITE.z, d = Math.hypot(dx, dz);
+  return { x: POND.x + dx / d * LODGE_PLACE.off, z: POND.z + dz / d * LODGE_PLACE.off, r: LODGE_PLACE.radius };
+})();
+/** What the canoe feature puts on window (src/features/canoe): where the player's canoe is. Read from there because
+ *  the canoe's place, and whether there is a canoe at all, is in no contract and no event: the canoe feature may be
+ *  left out of FEATURES, and canoeIn/canoeOut tell only where the beaver is. */
 interface CanoeDebug { place: { x: number; z: number; heading: number }; riding: boolean }
 
 export const create = ((game) => {
