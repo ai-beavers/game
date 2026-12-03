@@ -2,7 +2,9 @@
 import { expect, test } from "bun:test";
 import { LINK_CHARS, MOST, NAME_CHARS, ORGANIZERS } from "./list.ts";
 
-test("it holds at most eight entries", () => {
+test("it holds between one and eight entries", () => {
+  // Empty means the people are not confirmed yet (list.ts): the board must not ship with nobody on it.
+  expect(ORGANIZERS.length, "people confirmed by a maintainer").toBeGreaterThanOrEqual(1);
   expect(ORGANIZERS.length).toBeLessThanOrEqual(MOST);
 });
 

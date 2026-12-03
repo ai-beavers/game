@@ -14,7 +14,8 @@ export interface Organizer {
 
 /** At most this many entries: the board's face has room for eight rows. */
 export const MOST = 8;
-/** Characters a name or a link may have and still fit on one line of the face at its size (board.ts draws them so). */
+/** Characters a name or a link may have and still be written at full size on one line of the face (board.ts shrinks
+ *  a longer line to fit, which would make it hard to read from the path). */
 export const NAME_CHARS = 24, LINK_CHARS = 34;
 
 export const ORGANIZERS: readonly Organizer[] = [];

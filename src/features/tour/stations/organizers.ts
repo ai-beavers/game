@@ -20,7 +20,7 @@ export const organizers = (kit: Kit): Station[] => {
       // Up the path to the spot in front of its face, the last steps towards it, and the camera turned to it.
       await walkTo(BOARD.x + FRONT.x * READ_AT, BOARD.z + FRONT.z * READ_AT, { near: 0.5, hop: true, limit: 60 });
       await walkTo(BOARD.x + FRONT.x * 3, BOARD.z + FRONT.z * 3, { near: 0.3, limit: 15 });
-      // From behind the beaver, low and looking up at the face: the board stands on the hill above the path.
+      // From behind the beaver, level with the face: the board stands on the hill above the path.
       player.camera.yaw = BOARD.yaw; player.camera.pitch = 0;
       const p = player.feet, out = (p.x - BOARD.x) * FRONT.x + (p.z - BOARD.z) * FRONT.z;
       expect(out > 2 && out < 3.6, `stood ${out.toFixed(1)} m out in front of the board's face, not where it reads it`);

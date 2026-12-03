@@ -16,17 +16,18 @@ import type { World } from "../../contracts.ts";
 import type { Stage } from "../../engine.ts";
 import { box } from "../../physics.ts";
 import { material } from "../../world/models.ts";
+import { FONT } from "../hud/style.ts";
 import { faceLight } from "../shop/calendar.ts";
+import { NIGHT_DULL } from "../top-ten/board.ts";
 import type { Organizer } from "./list.ts";
 import { BOARD, DEPTH } from "./place.ts";
 
 const { width: WIDTH, height: HEIGHT, lift: LIFT } = BOARD;
 const PX = 1536, PY = Math.round(PX * HEIGHT / WIDTH); // texture, the board's proportions
-/** Nunito, bundled for the HUD (src/features/hud/overlay.ts): round, like a felt marker's hand. */
-const FONT = 'Nunito, "Helvetica Neue", Helvetica, Arial, sans-serif';
 export const TITLE = "AI BEAVERS", SUBTITLE = "organizers";
-const NIGHT_DULL = 0.55; // how much less light the face takes at full dark (as the Top-ten board's)
-const MARKER = "#1f3a8a", FADED = "#5b6fae", BOARD_WHITE = "#f6f8f9";
+/** The marker's dark blue: the writing, and the marker lying in the tray. */
+const MARKER_HEX = 0x1f3a8a, MARKER = `#${MARKER_HEX.toString(16).padStart(6, "0")}`;
+const FADED = "#5b6fae", BOARD_WHITE = "#f6f8f9";
 
 /** The font size (px, at most `size`) at which `text` fits in `width`. */
 function fitted(g: CanvasRenderingContext2D, text: string, weight: number, size: number, width: number) {
@@ -121,7 +122,7 @@ export function createBoard(stage: Stage, world: World) {
   const marker = MeshBuilder.CreateCylinder("organizers-marker", { height: 0.14, diameter: 0.022, tessellation: 8 }, scene);
   marker.rotation.z = Math.PI / 2;
   marker.position.set(WIDTH * 0.12, LIFT - t + 0.012, 0.06);
-  marker.material = material(scene, "organizers-marker", 0x1f3a8a); marker.parent = node;
+  marker.material = material(scene, "organizers-marker", MARKER_HEX); marker.parent = node;
   for (const m of [wood, frame, marker]) { m.isPickable = false; m.receiveShadows = true; }
 
   const face = MeshBuilder.CreatePlane("organizers-face", { width: WIDTH, height: HEIGHT }, scene);
@@ -141,7 +142,7 @@ export function createBoard(stage: Stage, world: World) {
   stage.physics.fixed(box(scene, WIDTH / 2 + 0.05, (LIFT + HEIGHT) / 2, DEPTH / 2, { x: BOARD.x, y: ground + (LIFT + HEIGHT) / 2, z: BOARD.z },
     node.absoluteRotationQuaternion.clone()), undefined, 0.9);
 
-  // The logo and the face's font, before it is drawn; without them it is drawn in the fallback.
+  // The logo and the face's font (the HUD's Nunito: round, like a felt marker's hand), before it is drawn; without them it is drawn in the fallback.
   const logo = new Image();
   logo.src = logoPng;
   const ready = Promise.all([
