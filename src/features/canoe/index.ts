@@ -13,8 +13,6 @@
 // Debug, for bun shot --eval (window.canoe): canoe.place (its middle and heading now) · canoe.bank (where it lies
 // after a reload) · canoe.riding · canoe.at() (stands beside it facing it, empty-pawed).
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
-import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder.js";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import type { Node } from "@babylonjs/core/node.js";
@@ -24,6 +22,7 @@ import type { CreateFeature } from "../../game.ts";
 import { OWN_LAYER } from "../../player/camera.ts";
 import type { Actor, Offer } from "../../player/index.ts";
 import { material } from "../../world/models.ts";
+import { buildHull } from "./hull.ts";
 import { BOW, DEPTH, DRAFT, HULL, SEAT, bankPlace, beside, launch, wayOut } from "./place.ts";
 
 const IN: Offer = { action: "use", text: "Get in" }, OUT: Offer = { action: "use", text: "Get out" };
@@ -36,7 +35,7 @@ export const create: CreateFeature = (game) => {
   const bank = bankPlace(pond, world.spawn, world.heightAt, level());
   /** Where the canoe is when nobody sits in it: its middle and heading. */
   const left = { x: bank.x, z: bank.z, heading: bank.heading };
-  const hull = buildHull(stage), paddle = buildPaddle(stage);
+  const hull = buildHull(stage.scene), paddle = buildPaddle(stage);
 
   // Solid while it lies there (one box over the hull), so the beaver walks and swims round it; out of the way while
   // the beaver sits in it.
@@ -156,61 +155,6 @@ function lie(hull: TransformNode, at: { x: number; z: number; heading: number },
   const bow = keel(half), stern = keel(-half);
   hull.position.set(at.x, (bow + stern) / 2 + HULL.keel, at.z);
   hull.rotation.set(Math.atan2(stern - bow, 2 * half), at.heading, 0);
-}
-
-/** The hull, made in code: a pointed wooden shell open at the top (one ribbon from bow to stern, each cross-section
- *  round from gunwale to keel), two thwarts across, a gunwale rim. Its origin lies on the water line amidships, +z to
- *  the bow. */
-function buildHull(stage: Stage) {
-  const { scene } = stage;
-  const root = new TransformNode("canoe", scene);
-  root.rotationQuaternion = null;
-  const wood = material(scene, "canoe wood", 0x9a5a2c), rim = material(scene, "canoe rim", 0x5c3418), light = material(scene, "canoe thwart", 0xc08850);
-  const L = HULL.length / 2, sections = 24, around = 12;
-  const halfBeam = (u: number) => HULL.beam / 2 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.4)), 0.55);
-  const keelAt = (u: number) => -HULL.keel + 0.05 * u * u; // a little rocker: the ends ride up
-  const gunwaleAt = (u: number) => 0.15 + 0.1 * Math.pow(Math.abs(u), 4); // the sheer sweeps up to bow and stern
-  const paths: Vector3[][] = [];
-  for (let i = 0; i <= sections; i++) {
-    const u = -1 + 2 * i / sections, w = halfBeam(u), k = keelAt(u), g = gunwaleAt(u), path: Vector3[] = [];
-    for (let j = 0; j <= around; j++) {
-      const a = -Math.PI / 2 + Math.PI * j / around;
-      path.push(new Vector3(w * Math.sin(a), k + (g - k) * (1 - Math.pow(Math.cos(a), 0.7)), u * L));
-    }
-    paths.push(path);
-  }
-  const shell = MeshBuilder.CreateRibbon("canoe hull", { pathArray: paths, sideOrientation: Mesh.DOUBLESIDE }, scene);
-  shell.material = wood;
-  const part = (mesh: Mesh) => { mesh.parent = root; mesh.receiveShadows = true; mesh.isPickable = false; return mesh; };
-  part(shell);
-  // The rim along both gunwales: thin tubes on the top edge.
-  for (const side of [-1, 1]) {
-    const edge = paths.map((p) => side < 0 ? p[0]! : p[around]!);
-    part(MeshBuilder.CreateTube("canoe gunwale", { path: edge, radius: 0.018, tessellation: 6 }, scene)).material = rim;
-  }
-  for (const z of [0.5, -0.62]) {
-    const u = z / L, thwart = part(MeshBuilder.CreateBox("canoe thwart", { width: halfBeam(u) * 2 - 0.02, height: 0.025, depth: 0.09 }, scene));
-    thwart.position.set(0, gunwaleAt(u) - 0.04, z);
-    thwart.material = light;
-  }
-  // Dry inside: the pond is one sheet through everything, and would fill the hull below the water line. An unseen lid
-  // across the hull at the water line, drawn after the hull and before the pond (alphaIndex 0, the pond's is 1), keeps
-  // its depth there, so the pond is not drawn in the hull. A little above the line: the hull rocks.
-  const LID = 0.02, waterline = (u: number) => { // half the hull's width at height LID, from the cross-section above
-    const k = keelAt(u), t = (LID - k) / (gunwaleAt(u) - k);
-    return t >= 1 ? 0 : halfBeam(u) * Math.sin(Math.acos(Math.pow(1 - t, 1 / 0.7))) * 0.97;
-  };
-  const sides = [-1, 1].map((s) => Array.from({ length: sections + 1 }, (_, i) => { const u = -1 + 2 * i / sections; return new Vector3(s * waterline(u), LID, u * L); }));
-  const lid = MeshBuilder.CreateRibbon("canoe lid", { pathArray: sides, sideOrientation: Mesh.DOUBLESIDE }, scene);
-  const unseen = new StandardMaterial("canoe lid", scene);
-  unseen.disableColorWrite = true;
-  unseen.forceDepthWrite = true;
-  unseen.alpha = 0.99; // in the transparent pass, sorted by alphaIndex
-  lid.material = unseen;
-  lid.alphaIndex = 0;
-  lid.parent = root;
-  lid.isPickable = false; // receives no shadows, so it throws none (src/light.ts)
-  return root;
 }
 
 /** The paddle: its origin at the grip, the shaft down along -y, the blade at the bottom, flat across x. */

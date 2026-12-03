@@ -298,8 +298,9 @@ export const create: CreateFeature = (game) => {
         const angle = rand(0, Math.PI * 2), distance = rand(14, 24);
         play("owl", new Vector3(here.x + Math.cos(angle) * distance, here.y + rand(4, 8), here.z + Math.sin(angle) * distance), 1, "ambience");
       }
-      // The larger animals call from where they are (src/features/life): the owl on its branch, a deer bounding off.
-      const heard = (window as { life?: { heard?: { name: "owl" | "deer"; x: number; y: number; z: number }[] } }).life?.heard;
+      // The larger animals call from where they are (src/features/life): the owl on its branch, a deer bounding off,
+      // the Canoe elephant on the pond.
+      const heard = (window as { life?: { heard?: { name: "owl" | "deer" | "trumpet"; x: number; y: number; z: number }[] } }).life?.heard;
       for (let call = heard?.shift(); call; call = heard!.shift()) play(call.name, new Vector3(call.x, call.y, call.z), 1, "ambience");
       listenToOthers(dt);
     },

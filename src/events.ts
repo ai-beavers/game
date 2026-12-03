@@ -35,6 +35,9 @@ export interface GameEvents {
   tailSlap: { place: Vector3; water: boolean; remote?: boolean };
   /** Animals that noticed a tail slap and fled (src/features/life); count: how many. */
   startled: { place: Vector3; count: number };
+  /** The Canoe elephant noticed the beaver (src/features/life): he stopped, raised his trunk and trumpeted; place is
+   *  his, on the water. */
+  trumpet: { place: Vector3 };
   // From the build feature (src/features/build). `tree` is the index in World.trees.
   /** One bite into a tree; progress 0 … 1 towards its fall (standing) or towards breaking it into wood (lying). */
   gnaw: { place: Vector3; tree: number; progress: number };

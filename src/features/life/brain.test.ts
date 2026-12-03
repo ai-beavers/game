@@ -5,7 +5,7 @@ import { POND, RIM, WATER_LEVEL, heightAt } from "../../world/terrain.ts";
 import { seeded } from "../../world/noise.ts";
 import { dayAt } from "../sky/clock.ts";
 import {
-  circling, deerHours, depthAt, makeBirds, makeDeer, makeDucks, makeFlyers, makeFrogs, makeOwl, makeSchool, owlHours, shoreSpots, startle,
+  circling, deerHours, depthAt, makeBirds, makeElephant, stepElephant, type Elephant, type Keep, makeDeer, makeDucks, makeFlyers, makeFrogs, makeOwl, makeSchool, owlHours, shoreSpots, startle,
   stepBirds, stepButterflies, stepDeer, stepDragonflies, stepDucks, stepFrogs, stepOwl, stepSchool, type Land, type Threat,
 } from "./brain.ts";
 
@@ -253,4 +253,134 @@ describe("deer and owl, by the hour", () => {
     step(30, false);
     expect(owl.state).toBe("away");
   });
+});
+
+/** ms a long simulation of the Canoe elephant may take: a few seconds alone, more on a busy machine. */
+const LONG = 120_000;
+
+describe("the canoe elephant", () => {
+  const LODGE = { x: POND.x + 0.6, z: POND.z, r: 1.3 };
+  /** Which of the pond's eight sectors he is in. */
+  const sector = (e: Elephant) => Math.floor((Math.atan2(e.z - POND.z, e.x - POND.x) + Math.PI) / (Math.PI / 4)) % 8;
+  /** How far apart the outlines of two 2 m hulls are, beam 0.6 m amidships and narrowing to bow and stern as the
+   *  canoe's does (src/features/canoe/hull.ts); negative: one through the other. */
+  const half = (u: number) => 0.3 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 2.4)), 0.55);
+  const outline = (c: { x: number; z: number; heading: number }) => Array.from({ length: 17 }, (_, i) => {
+    const u = -1 + i / 8;
+    return { x: c.x + Math.sin(c.heading) * u, z: c.z + Math.cos(c.heading) * u, w: half(u) };
+  });
+  const clearance = (a: { x: number; z: number; heading: number }, b: { x: number; z: number; heading: number }) =>
+    Math.min(...outline(a).flatMap((p) => outline(b).map((q) => Math.hypot(p.x - q.x, p.z - q.z) - p.w - q.w)));
+  /** The ends and middle of his hull, 2 m long. */
+  const hull = (e: Elephant) => [-1, -0.5, 0, 0.5, 1].map((k) => ({ x: e.x + Math.sin(e.heading) * k * 0.9, z: e.z + Math.cos(e.heading) * k * 0.9 }));
+
+  test("paddles round the pond, on open water, off the shore and clear of the lodge", () => {
+    const random = seeded(11), keep = { lodge: LODGE }, e = makeElephant(land, random, keep);
+    const visited = new Set<number>();
+    for (let i = 0; i < 60 * 240; i++) {
+      stepElephant(e, land, roaming(i * DT), keep, DT, random);
+      visited.add(sector(e));
+      expect(depthAt(land, e.x, e.z)).toBeGreaterThan(0.25);
+      for (const p of hull(e)) {
+        expect(depthAt(land, p.x, p.z)).toBeGreaterThan(0.1);
+        expect(Math.hypot(p.x - LODGE.x, p.z - LODGE.z)).toBeGreaterThan(LODGE.r);
+      }
+    }
+    expect(visited.size).toBe(8); // all the way round
+  }, LONG);
+
+  test("keeps his hull clear of the player's canoe lying on the water", () => {
+    // Across his way round, out on the ring.
+    const canoe = { x: POND.x, z: POND.z - 2.6, heading: 0.4 }, keep = { lodge: LODGE, canoe };
+    for (const seed of [12, 13]) {
+      const random = seeded(seed), e = makeElephant(land, random, keep);
+      let nearest = Infinity;
+      const visited = new Set<number>();
+      for (let i = 0; i < 60 * 120; i++) {
+        stepElephant(e, land, away, keep, DT, random);
+        visited.add(sector(e));
+        nearest = Math.min(nearest, clearance(e, canoe));
+      }
+      expect(nearest).toBeGreaterThan(0.1); // never through it, and a little water between
+      expect(visited.size).toBeGreaterThanOrEqual(5); // on round the rest of the pond (the canoe lies across the south of it), not stuck by it
+    }
+  }, LONG);
+
+  test("stops, raises his trunk and trumpets once at a beaver that comes close and stays; again only after it went away", () => {
+    const random = seeded(15), keep = { lodge: LODGE }, e = makeElephant(land, random, keep);
+    for (let i = 0; i < 60 * 10; i++) stepElephant(e, land, away, keep, DT, random);
+    expect(e.calls).toBe(0);
+    // A beaver swims up beside him and stays beside him for half a minute.
+    let raised = 0, slowest = Infinity;
+    for (let i = 0; i < 60 * 30; i++) {
+      const beside: Threat = { x: e.x + Math.cos(e.heading) * 1.5, y: -0.2, z: e.z - Math.sin(e.heading) * 1.5, speed: 0.3, swimming: true };
+      stepElephant(e, land, beside, keep, DT, random);
+      raised = Math.max(raised, e.trunk);
+      if (i > 60 && i < 90) slowest = Math.min(slowest, e.speed);
+    }
+    expect(e.calls).toBe(1);
+    expect(raised).toBeGreaterThan(0.9);
+    expect(slowest).toBeLessThan(0.1); // he stopped for it
+    expect(e.trunk).toBeLessThan(0.1); // and paddles on, trunk down
+    // Four metres off is not away: no second trumpet.
+    for (let i = 0; i < 60 * 5; i++) stepElephant(e, land, { x: e.x + 4, y: 0, z: e.z, speed: 1, swimming: true }, keep, DT, random);
+    expect(e.calls).toBe(1);
+    // Off on the meadow, then back beside him: a second.
+    for (let i = 0; i < 60 * 5; i++) stepElephant(e, land, away, keep, DT, random);
+    for (let i = 0; i < 60 * 5; i++) stepElephant(e, land, { x: e.x + 1.5, y: 0.3, z: e.z, speed: 1, swimming: false }, keep, DT, random);
+    expect(e.calls).toBe(2);
+  }, LONG);
+
+  test("a tail slap within reach sends him paddling off fast, away from it, and he calms down after", () => {
+    const random = seeded(16), keep = { lodge: LODGE }, e = makeElephant(land, random, keep);
+    for (let i = 0; i < 60 * 20; i++) stepElephant(e, land, away, keep, DT, random);
+    let cruise = 0;
+    for (let i = 0; i < 60 * 10; i++) { stepElephant(e, land, away, keep, DT, random); cruise = Math.max(cruise, e.speed); }
+    const slap = { x: e.x + Math.sin(e.heading) * 1.2, z: e.z + Math.cos(e.heading) * 1.2 }; // right before his bow
+    const before = Math.hypot(e.x - slap.x, e.z - slap.z);
+    const animals = { school: makeSchool(land, 0, random), birds: [], frogs: [], ducks: [], elephant: e };
+    expect(startle(animals, land, [], slap, 9, random)).toBe(1);
+    let fastest = 0;
+    for (let i = 0; i < 60 * 4; i++) { stepElephant(e, land, away, keep, DT, random); fastest = Math.max(fastest, e.speed); }
+    expect(fastest).toBeGreaterThan(cruise * 1.8);
+    expect(Math.hypot(e.x - slap.x, e.z - slap.z)).toBeGreaterThan(before + 1);
+    for (let i = 0; i < 60 * 15; i++) stepElephant(e, land, away, keep, DT, random);
+    expect(e.speed).toBeLessThan(cruise + 0.02);
+    // Out of reach, it is not for him.
+    const far = { x: e.x + 12, z: e.z };
+    expect(startle(animals, land, [], far, 9, random)).toBe(0);
+  }, LONG);
+
+  test("gives way to a canoe paddled across the pond in front of him", () => {
+    for (const [seed, lead] of [[21, 0.6], [22, 1], [23, 1.4], [24, 0.8]] as const) {
+      const random = seeded(seed), keep: Keep = { lodge: LODGE }, e = makeElephant(land, random, keep);
+      for (let i = 0; i < 60 * 5; i++) stepElephant(e, land, away, keep, DT, random);
+      // Across from the shore a little ahead of him on his way round, past the lodge, to the far shore, at 1 m/s.
+      const at = Math.atan2(e.z - POND.z, e.x - POND.x) + e.dir * lead, from = { x: POND.x + Math.cos(at) * 3.3, z: POND.z + Math.sin(at) * 3.3 };
+      const side = { x: -Math.sin(at), z: Math.cos(at) }, to = { x: POND.x - Math.cos(at) * 3.3 + side.x * 1.2, z: POND.z - Math.sin(at) * 3.3 + side.z * 1.2 };
+      const length = Math.hypot(to.x - from.x, to.z - from.z), heading = Math.atan2(to.x - from.x, to.z - from.z);
+      let nearest = Infinity;
+      for (let t = 0; t < length; t += DT) {
+        const canoe = { x: from.x + Math.sin(heading) * t, z: from.z + Math.cos(heading) * t, heading, riding: true };
+        keep.canoe = canoe;
+        stepElephant(e, land, { x: canoe.x, y: 0, z: canoe.z, speed: 1, swimming: false }, keep, DT, random);
+        nearest = Math.min(nearest, clearance(e, canoe));
+      }
+      expect(nearest).toBeGreaterThan(0); // never through it
+    }
+  }, LONG);
+
+  test("paddles clear of a canoe left lying across him", () => {
+    for (const seed of [31, 32, 33, 34]) {
+      const random = seeded(seed), keep: Keep = { lodge: LODGE }, e = makeElephant(land, random, keep);
+      for (let i = 0; i < 60 * 8; i++) stepElephant(e, land, away, keep, DT, random);
+      // Across his stern.
+      const canoe = { x: e.x - Math.sin(e.heading) * 0.8, z: e.z - Math.cos(e.heading) * 0.8, heading: e.heading + 1.2 };
+      keep.canoe = canoe;
+      expect(clearance(e, canoe)).toBeLessThan(0);
+      for (let i = 0; i < 60 * 20; i++) stepElephant(e, land, away, keep, DT, random);
+      expect(clearance(e, canoe)).toBeGreaterThan(0.1);
+      for (const p of hull(e)) expect(depthAt(land, p.x, p.z)).toBeGreaterThan(0.1);
+    }
+  }, LONG);
 });
