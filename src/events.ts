@@ -79,6 +79,11 @@ export interface GameEvents {
   lap: { lap: number };
   raceFinish: { time: number; best: number; newBest: boolean };
   raceAbandon: Record<string, never>;
+  /** From the cyclops feature (src/features/cyclops), the local player's own: the Cyclops begins to rise out of the
+   *  basin, blinks while it watches the canoe, and begins to sink back. place: where it breaks the water. */
+  cyclopsRise: { place: Vector3 };
+  cyclopsBlink: { place: Vector3 };
+  cyclopsSink: { place: Vector3 };
   /** From the flag feature (src/features/flag): the Flag caught fire, and has burnt down to a charred rag. */
   flagLit: { place: Vector3 };
   flagBurnt: { place: Vector3 };
