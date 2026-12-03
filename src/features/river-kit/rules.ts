@@ -28,8 +28,10 @@ export const CLOSE = 0.7;
 export const IDLE = 2.5, PAUSE = { forage: 6, look: 4, up: 4, tall: 5, groom: 5, touch: 4, sit: 8, lie: 10, lean: 5 };
 /** What it does when left standing, and how much it likes each: it does what it has not done for longest, its time
  *  since times its liking times a die of 0.5 … 1.5, so that it does one thing after another, now this, now that. With
- *  a thing right before it, REACH m ahead of its middle (a trunk, a rock, a log), it leans on it or touches it. */
+ *  a thing right before it, REACH m ahead of its middle (a trunk, a rock, a log), it likes to lean on it and to touch
+ *  it most (BEFORE), yet these too take their turn: before a trunk it stands up tall and grooms as well. */
 export const LIKES: Record<Idle, number> = { forage: 0.25, look: 0.15, up: 0.1, tall: 0.15, groom: 0.1, touch: 0.13, sit: 0.12 };
+export const BEFORE = { lean: 0.2, touch: 0.2 };
 export const REACH = 0.45;
 export type Idle = "forage" | "look" | "up" | "tall" | "groom" | "touch" | "sit";
 /** s beside a beaver that stays where it is before the kit lies down, by day and by night: by night it dozes at every
@@ -101,7 +103,7 @@ export interface Kit {
    *  stirred since it fell asleep. */
   stir: Stir | ""; stirring: number; calm: number; stirred: boolean;
   /** s since it last did each of what it does when left standing. */
-  since: Record<Idle, number>;
+  since: Record<Idle | "lean", number>;
   /** Whether it went round something since it was last nearer the beaver: then it gives itself LAP, not GIVE_UP. */
   rounded: boolean;
   /** Whether what it gets up from, or last got up from, is its sleep: then it yawns and stretches as it does. */
@@ -120,7 +122,7 @@ export interface Kit {
 }
 export type Call = "left" | "caught" | "doze";
 
-export const newKit = (x: number, z: number): Kit => ({ x, z, heading: 0, speed: 0, following: false, doing: "stand", time: 0, still: 0, rising: 0, nearest: Infinity, stuck: 0, seen: { x, z }, last: { x, z }, side: 0, along: 0, met: 0, stir: "", stirring: 0, calm: 0, stirred: false, since: { forage: 30, look: 30, up: 30, tall: 30, groom: 30, touch: 30, sit: 30 }, rounded: false, afloat: false, waking: false, hurried: false, call: "", quiet: { left: QUIET, caught: QUIET }, wet: 0, swam: false, ashore: 0, shaking: 0, gaze: { yaw: 0, pitch: 0 } });
+export const newKit = (x: number, z: number): Kit => ({ x, z, heading: 0, speed: 0, following: false, doing: "stand", time: 0, still: 0, rising: 0, nearest: Infinity, stuck: 0, seen: { x, z }, last: { x, z }, side: 0, along: 0, met: 0, stir: "", stirring: 0, calm: 0, stirred: false, since: { forage: 30, look: 30, up: 30, tall: 30, groom: 30, touch: 30, sit: 30, lean: 30 }, rounded: false, afloat: false, waking: false, hurried: false, call: "", quiet: { left: QUIET, caught: QUIET }, wet: 0, swam: false, ashore: 0, shaking: 0, gaze: { yaw: 0, pitch: 0 } });
 
 const turnBetween = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -144,7 +146,7 @@ export function step(k: Kit, beaver: XZ & { land: boolean }, free: (x: number, z
   k.call = "";
   k.quiet.left += dt;
   k.quiet.caught += dt;
-  for (const idle in k.since) k.since[idle as Idle] += dt;
+  for (const idle in k.since) k.since[idle as Idle | "lean"] += dt;
   // Its coat is as wet as the water is deep, drips dry in DRY s, and much sooner while it shakes itself.
   k.wet = Math.max(deep, k.wet - (k.shaking > 0 ? SHAKE.dries : 1) * dt / DRY);
   // Once after each swim it shakes itself dry: a moment after it has dry ground under it again, never in the water.
@@ -209,10 +211,9 @@ export function step(k: Kit, beaver: XZ & { land: boolean }, free: (x: number, z
   if (afloat) { k.doing = "stand"; k.time = 0; k.still = 0; return; } // in the water it only paddles, which is no rest
   if (k.doing === "stand") {
     if (k.time < IDLE) return;
-    const before = !free(k.x + Math.sin(k.heading) * REACH, k.z + Math.cos(k.heading) * REACH), r = random();
-    k.doing = k.still > (night ? TIRED.night : TIRED.day) && (night || !k.following) ? "lie" : k.following ? "sit"
-      : before && r < 0.6 ? (r < 0.3 ? "lean" : "touch") : likeliest(k, random);
-    if (k.doing in k.since) k.since[k.doing as Idle] = 0;
+    const before = !free(k.x + Math.sin(k.heading) * REACH, k.z + Math.cos(k.heading) * REACH);
+    k.doing = k.still > (night ? TIRED.night : TIRED.day) && (night || !k.following) ? "lie" : k.following ? "sit" : likeliest(k, random, before);
+    if (k.doing in k.since) k.since[k.doing as Idle | "lean"] = 0;
     k.time = 0;
   } else if (k.doing === "lie" && k.time >= (night ? DOZE : PAUSE.lie)) {
     Object.assign(k, { doing: "sleep", time: 0, stir: "", calm: CALM.first, stirred: false });
@@ -229,11 +230,13 @@ export function step(k: Kit, beaver: XZ & { land: boolean }, free: (x: number, z
   } else if (k.doing !== "lie" && k.time >= PAUSE[k.doing] && !k.following) { k.doing = "stand"; k.time = 0; } // waiting for the beaver, it stays sat
 }
 
-/** What it does next when left standing: what it has not done for longest, as much as it likes it, by a die. */
-function likeliest(k: Kit, random: () => number): Idle {
-  let best: Idle = "sit", most = -1;
-  for (const idle of Object.keys(LIKES) as Idle[]) {
-    const score = k.since[idle] * LIKES[idle] * (0.5 + random());
+/** What it does next when left standing: what it has not done for longest, as much as it likes it, by a die; with a
+ *  thing right before it, leaning on it too. */
+function likeliest(k: Kit, random: () => number, before: boolean): Idle | "lean" {
+  const likes: Partial<Record<Idle | "lean", number>> = before ? { ...LIKES, ...BEFORE } : LIKES;
+  let best: Idle | "lean" = "sit", most = -1;
+  for (const idle of Object.keys(likes) as (Idle | "lean")[]) {
+    const score = k.since[idle] * likes[idle]! * (0.5 + random());
     if (score > most) { best = idle; most = score; }
   }
   return best;

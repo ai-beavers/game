@@ -58,16 +58,37 @@ test("left standing again and again, it does one thing after another, never the 
   done.forEach((d, i) => { if (i) expect(d).not.toBe(done[i - 1]); });
 });
 
-test("with a thing right before it, a trunk or a rock, it stands up and leans its fore paws on it, or pats it", () => {
-  const seen = new Set<string>();
-  for (const r of [0.1, 0.3, 0.7, 0.9]) {
-    const k = newKit(0, 0), beaver = { x: 1, z: 0, land: true }, trunk = (x: number, z: number) => Math.hypot(x, z - REACH) > 0.15;
-    run(k, IDLE + 0.1, () => beaver, trunk, () => r);
-    seen.add(k.doing);
+test("with a thing right before it, a trunk or a rock, it stands up and leans its fore paws on it, and pats it, one after the other", () => {
+  const k = newKit(0, 0), beaver = { x: 1, z: 0, land: true }, trunk = (x: number, z: number) => Math.hypot(x, z - REACH) > 0.15, done: string[] = [];
+  for (let t = 0; t < 25; t += dt) {
+    const was = k.doing;
+    step(k, beaver, trunk, dt, () => 0.5);
+    if (k.doing !== was && k.doing !== "stand") done.push(k.doing);
   }
-  expect(seen.has("lean") && seen.has("touch")).toBe(true);
+  expect(done).toEqual(expect.arrayContaining(["lean", "touch"])); // what it likes most there, with nosing in the ground
+  done.forEach((d, i) => { if (i) expect(d).not.toBe(done[i - 1]); });
   // Up tall on its feet, it looks up at the beaver as it does standing.
   expect(gazeAt({ ...newKit(0, 0), doing: "tall" }, { x: 1, z: 1 }).yaw).not.toBe(0);
+});
+
+test("stopped before a trunk four times for 25 s, as the tour's station stops, a kit that has lived a while stands up tall and pats or leans at one of them", () => {
+  // Before, it leaned or patted three times in five, whatever it had done last: before a trunk it seldom stood tall.
+  for (let seed = 1; seed <= 300; seed++) {
+    let s = seed;
+    const random = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const k = newKit(0, 0), beaver = { x: 1, z: 0, land: true }, trunk = (x: number, z: number) => Math.hypot(x, z - REACH) > 0.15;
+    for (const idle in k.since) k.since[idle as keyof typeof k.since] = random() * 60;
+    let tall = false, touched = false;
+    for (let stop = 0; stop < 4 && !(tall && touched); stop++) {
+      Object.assign(k, { doing: "stand", time: 0, still: 0 });
+      for (let t = 0; t < 25 && !(tall && touched); t += dt) {
+        step(k, beaver, trunk, dt, random);
+        tall ||= k.doing === "tall" && k.time > 0.1; // up, not only begun as the beaver walks on
+        touched ||= k.doing === "touch" || k.doing === "lean";
+      }
+    }
+    expect([seed, tall, touched]).toEqual([seed, true, true]);
+  }
 });
 
 test("it swims after a beaver in the water, and afloat it only paddles: nothing of what it does on land", () => {
