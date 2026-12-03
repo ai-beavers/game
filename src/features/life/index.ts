@@ -3,16 +3,21 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder.js";
 import { Ray } from "@babylonjs/core/Culling/ray.js";
 import { Scene } from "@babylonjs/core/scene.js";
 import { material } from "../../world/models.ts";
+import { buildHull } from "../canoe/hull.ts";
+import { SEAT, launch } from "../canoe/place.ts";
 import { hex } from "../../world/color.ts";
 // The "life" feature: the animals of the clearing that notice the beaver. A school of fish in the pond, songbirds on the
 // ground and on logs, two birds of prey circling high, butterflies over the meadow, dragonflies over the reeds, frogs
-// at the shore and a pair of mallards on the water; by the hour the larger ones: deer at the forest's edge at dusk and
-// dawn, an owl in the far trees at night. A tail slap (the tailSlap event) sends them all off at once
+// at the shore, a pair of mallards on the water and the Canoe elephant paddling round the pond in a canoe of his own
+// (at every hour); by the hour the larger ones: deer at the forest's edge at dusk and dawn, an owl in the far trees at
+// night. A tail slap (the tailSlap event) sends them all off at once
 // (brain.ts: startle); the feature tells how many with the startled event.
 //
 //   createGame(canvas, [create])      on its own, or in FEATURES with the rest
 //   (await create(game)).animals      the animals' state; see brain.ts for what each holds
-//   window.life                       the same, and `heard`: the calls to sound (src/features/audio plays them)
+//   window.life                       the same, `elephant` (his state), and `heard`: the calls to sound
+//                                     (src/features/audio plays them)
+//   events: startled { place, count } after a tail slap; trumpet { place } when the Canoe elephant trumpets
 //
 // How they decide lives in brain.ts (pure, tested), what they look like in shapes.ts. Here the two meet: once per
 // picture the brains step (not while stage.paused) and every animal's place and pose is written into one
@@ -21,14 +26,14 @@ import { hex } from "../../world/color.ts";
 import type { CreateFeature, Feature } from "../../game.ts";
 import { seeded } from "../../world/noise.ts";
 import { placeAll } from "../../world/place.ts";
-import { BASIN, POND, RIM, groundAt } from "../../world/terrain.ts";
+import { BASIN, POND, RIM, SITE, groundAt } from "../../world/terrain.ts";
 import {
-  circling, deerHours, makeBirds, makeDeer, makeDucks, makeFlyers, makeFrogs, makeOwl, makeSchool, owlHours, shoreSpots, startle, stepBirds,
+  circling, deerHours, makeBirds, makeDeer, makeDucks, makeElephant, stepElephant, type Keep, makeFlyers, makeFrogs, makeOwl, makeSchool, owlHours, shoreSpots, startle, stepBirds,
   stepButterflies, stepDeer, stepDragonflies, stepDucks, stepFrogs, stepOwl, stepSchool, type Land, type Perch, type Splash, type Threat,
 } from "./brain.ts";
 import { makeDeep, startleDeep, stepDeep, type Bed } from "./deep.ts";
 import {
-  animalMesh, bedShape, bigFishShape, birdShape, butterflyShape, deerShape, dragonflyShape, duckShape, fishShape, frogShape, lightAnimal, minnowShape, owlShape, striderShape,
+  animalMesh, bedShape, bigFishShape, birdShape, butterflyShape, deerShape, dragonflyShape, duckShape, elephantShape, fishShape, frogShape, lightAnimal, minnowShape, owlShape, striderShape,
 } from "./shapes.ts";
 import { sunAt } from "../sky/clock.ts";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh.js";
@@ -50,6 +55,11 @@ const DEER_SIZE = 1.35, OWL_SIZE = 3.4;
 // life, so they read on a stream.
 const MINNOW_SIZE = 1.3, PIKE_SIZE = 0.75, CARP_SIZE = 0.5, CRAYFISH_SIZE = 1.3, MUSSEL_SIZE = 1.2, SNAIL_SIZE = 1.4, STRIDER_SIZE = 1.8;
 const NEAR_POND = 10; // m from the pond's edge: closer than this, the pond's own animals are stepped and drawn
+// The lodge, as src/features/build/dam.ts places it (0.6 m off the pond's middle, away from the building site), and how
+// far its mound reaches: the Canoe elephant keeps clear of it, built or not.
+const LODGE_AT = (() => { const dx = POND.x - SITE.x, dz = POND.z - SITE.z, d = Math.hypot(dx, dz); return { x: POND.x + dx / d * 0.6, z: POND.z + dz / d * 0.6, r: 1.3 }; })();
+/** What the canoe feature puts on window (src/features/canoe): where the player's canoe is. */
+interface CanoeDebug { place: { x: number; z: number; heading: number }; riding: boolean }
 
 export const create = ((game) => {
   const { stage, world, player, settings, events } = game, { scene } = stage;
@@ -77,6 +87,25 @@ export const create = ((game) => {
     bigfish: animalMesh(scene, bigFishShape(), 1 + MAX.carp),
     bed: animalMesh(scene, bedShape(), MAX.crayfish + MAX.mussels + MAX.snails),
     striders: animalMesh(scene, striderShape(), MAX.striders),
+    elephant: animalMesh(scene, elephantShape(), 1),
+  };
+  // His canoe: the player's canoe's hull, painted red.
+  const elephantHull = buildHull(scene, "elephant canoe", { wood: 0xa8432e, rim: 0x5a2416, thwart: 0xc08850 });
+  /** What he keeps clear of: the lodge, and the player's canoe where it is now. */
+  const keep: Keep = { lodge: LODGE_AT };
+  // Lying on the bank, the canoe is pushed off along its heading as the beaver gets in (src/features/canoe/place.ts:
+  // launch): he keeps clear of where it will float then, not of the bank.
+  let afloat: { at: string; place?: { x: number; z: number; heading: number } } = { at: "" };
+  const canoeNow = () => {
+    const canoe = (window as { canoe?: CanoeDebug }).canoe;
+    if (!canoe || canoe.riding) { keep.canoe = canoe && { ...canoe.place, riding: true }; return keep; }
+    const { x, z, heading } = canoe.place, at = `${x} ${z} ${land.water}`;
+    if (afloat.at !== at) {
+      const feet = launch(canoe.place, heading, world.heightAt, land.water);
+      afloat = { at, place: feet ? { x: feet.x + Math.sin(heading) * SEAT.back, z: feet.z + Math.cos(heading) * SEAT.back, heading } : canoe.place };
+    }
+    keep.canoe = afloat.place;
+    return keep;
   };
   // The deep basin as its animals know it: the sunken log's top along it, the rocks on its bed, the weed's tufts (the
   // tallest blades of the meadow's batch, src/world/grass.ts).
@@ -124,6 +153,7 @@ export const create = ((game) => {
       deer: makeDeer(land, n.deer, random),
       owl: makeOwl(random),
       deep: makeDeep(bedLand, bed, n, random),
+      elephant: makeElephant(land, random, canoeNow()),
     };
   }
   settings.on((values) => {
@@ -135,11 +165,14 @@ export const create = ((game) => {
   const threat: Threat = { x: 0, y: 0, z: 0, speed: 0, swimming: false };
   let time = 0, nearPond = false, onBed = false;
   // The calls to sound, newest last (src/features/audio takes them); a few at most, should no one take them.
-  const heard: { name: "owl" | "deer"; x: number; y: number; z: number }[] = [], call = (name: "owl" | "deer", at: { x: number; y: number; z: number }) => {
+  type Call = "owl" | "deer" | "trumpet";
+  const heard: { name: Call; x: number; y: number; z: number }[] = [], call = (name: Call, at: { x: number; y: number; z: number }) => {
     heard.push({ name, x: at.x, y: at.y, z: at.z });
     if (heard.length > 4) heard.shift();
   };
-  Object.assign(window, { life: { get animals() { return animals; }, heard } });
+  Object.assign(window, { life: { get animals() { return animals; }, get elephant() { return animals.elephant; },
+    /** Where the Canoe elephant's canoe is drawn: its middle (y: at the water line) and heading. */
+    get elephantCanoe() { return { x: elephantHull.position.x, y: elephantHull.position.y, z: elephantHull.position.z, heading: elephantHull.rotation.y }; }, heard } });
   const towards = new Vector3();
 
   const place = new Vector3(), size = Vector3.One(), turn = Quaternion.Identity(), matrix = Matrix.Identity();
@@ -158,7 +191,7 @@ export const create = ((game) => {
 
   // A tail slap, this beaver's or another player's: the alarm, heard across the pond, closer by on land.
   events.on("tailSlap", ({ place, water }) => {
-    const count = startle(animals, land, perches, place, water ? 9 : 4, random, splashes) + (water ? startleDeep(animals.deep, bedLand, bed, place, 9, random) : 0);
+    const count = startle(animals, land, perches, place, water ? 9 : 4, random, splashes, canoeNow()) + (water ? startleDeep(animals.deep, bedLand, bed, place, 9, random) : 0);
     events.emit("startled", { place, count });
   });
 
@@ -183,6 +216,7 @@ export const create = ((game) => {
           stepDragonflies(animals.dragonflies, land, reeds, threat, dt, random);
           stepFrogs(animals.frogs, land, shore, threat, dt, random, splashes);
           stepDucks(animals.ducks, land, threat, dt, random, splashes);
+          stepCanoeElephant(dt);
           stepLarger(dt);
           if (nearPond) stepDeep(animals.deep, bedLand, bed, threat, dt, random, onBed);
           for (let i = 0; i < RINGS; i++) ringAge[i] = Math.min(1, ringAge[i]! + dt / (0.6 + ringAt[i]!.size * 1.6));
@@ -196,6 +230,17 @@ export const create = ((game) => {
       draw();
     },
   };
+
+  /** The Canoe elephant, at every hour; a trumpet is heard and told (the trumpet event). */
+  function stepCanoeElephant(dt: number) {
+    const e = animals.elephant, calls = e.calls;
+    stepElephant(e, land, threat, canoeNow(), dt, random, splashes);
+    if (e.calls > calls) {
+      const at = new Vector3(e.x, land.water + 0.9, e.z);
+      call("trumpet", at);
+      events.emit("trumpet", { place: at });
+    }
+  }
 
   /** Deer and owl, only in their hours (and until the last has gone back into the forest). */
   let fleeing = false;
@@ -251,6 +296,15 @@ export const create = ((game) => {
         Math.sin(d.phase * 0.37) * bob, 1, [d.phase, d.wings, dabble, i % 2]);
     });
     done(meshes.ducks, animals.ducks.length);
+
+    // The Canoe elephant and his canoe, at the water's level, rocking a little with his strokes.
+    const e = animals.elephant, rock = Math.sin(e.phase) * 0.035 * Math.min(1, e.speed * 3), pitch = Math.sin(time * 1.1) * 0.012;
+    light(meshes.elephant);
+    put(meshes.elephant, 0, e.x, water, e.z, e.heading, pitch, rock, 1, [e.phase, Math.min(1, e.speed / 0.25), e.trunk, time * 2.2]);
+    done(meshes.elephant, 1);
+    meshes.elephant.mesh.thinInstanceBufferUpdated("aMore");
+    elephantHull.position.set(e.x, water, e.z);
+    elephantHull.rotation.set(pitch, e.heading, rock);
 
     const deer = animals.deer.filter((d) => d.state !== "away"), owl = animals.owl;
     meshes.deer.mesh.setEnabled(deer.length > 0);

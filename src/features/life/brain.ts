@@ -3,9 +3,12 @@
 //   const land: Land = { heightAt, water: 0, rim: 14, pond: { x, z, radius } };
 //   const school = makeSchool(land, 10, random);   stepSchool(school, land, threat, dt, random);
 //   …the same for birds, flyers (butterflies, dragonflies), frogs and ducks.
+//   const e = makeElephant(land, random, keep);    stepElephant(e, land, threat, keep, dt, random);
+//   the Canoe elephant, paddling his lane round the pond clear of what `keep` names: the lodge, the player's canoe
 //
 // Every step function moves its animals by dt seconds and keeps them where they belong: fish under the surface and
-// above the floor, birds and insects above the ground, frogs and ducks at or in the pond, everything inside the rim.
+// above the floor, birds and insects above the ground, frogs, ducks and the Canoe elephant at or in the pond,
+// everything inside the rim.
 // The `threat` is the beaver; each kind flees from it in its own way. Splashes (frog jumps, fish darting, ducks
 // rushing) are pushed into `splashes` for whoever draws rings. startle() is a tail slap's alarm: all of them at once.
 
@@ -808,14 +811,225 @@ export function stepOwl(owl: Owl, land: Land, perches: Perch[], night: boolean, 
   } else owl.state = "away";
 }
 
+// ---- the canoe elephant -------------------------------------------------------------------------------------------
+
+/** A grey elephant calf in a canoe of his own, 2 m long, paddling round the pond along his lane. dir: which way round
+ *  (1: anticlockwise seen from above, as the angle round the pond grows); trunk: 0 hanging … 1 raised; phase: of the
+ *  paddle's strokes; stop: s left of a stop to trumpet at the beaver; trumpeted: already, for this approach; calls:
+ *  trumpets so far; fright: s left of paddling off from a tail slap, to `goal`. */
+export interface Elephant {
+  x: number; z: number; heading: number; speed: number; dir: number; phase: number; trunk: number; goal: { x: number; z: number };
+  stop: number; trumpeted: boolean; calls: number; fright: number; wake: number;
+  /** s he has got nowhere while meaning to paddle; s left of backing water, out of a corner or away from a canoe. */
+  stuck: number; back: number;
+  /** Where the canoe was last step, and its velocity (m/s) from that. */
+  canoeWas?: { x: number; z: number }; canoeV: { x: number; z: number };
+  /** His lane round the pond for this water level: the distance from the pond's middle at LANE angles. */
+  lane?: { water: number; r: number[] };
+}
+/** What he keeps clear of besides the shore: the lodge (its middle and radius) and the player's canoe (its middle and
+ *  heading, and whether the beaver sits in it: then it may turn about on the spot), when there. */
+export interface Keep { lodge?: { x: number; z: number; r: number }; canoe?: { x: number; z: number; heading: number; riding?: boolean } }
+
+const HALF_HULL = 0.9; // m from the hull's middle to where bow and stern still need water under them
+const HULL_DEPTH = 0.25, END_DEPTH = 0.12; // m of water under the middle and under the ends
+const LODGE_GAP = 0.35; // m between his hull and the lodge's edge (half his beam and a little)
+const CANOE_GAP = 0.7; // m between the middle lines of the two hulls: their beams and a little
+const SWING = 1.55; // m from a paddled canoe's middle: its stern turning about the beaver's seat, his half beam, a little
+const CRUISE = 0.35, FLEE_SPEED = 0.85; // m/s: slower than the player's canoe (RIDE_SPEED, 1 m/s) both
+const BACK = 0.25; // m/s backing water
+const AHEAD = [0, 0.5, 1]; // s ahead he looks where a moving canoe will be
+const LANE = 48, LEAD = 0.45; // points round his lane; radians ahead on it he steers for
+/** m: he stops to trumpet at a beaver this close, and is ready again once it has gone this far. */
+export const ELEPHANT_NOTICE = 3, ELEPHANT_AGAIN = 6;
+const STOP = 2.6; // s he stops for, trumpeting as he stops, the trunk going up
+const FRIGHT = 5; // s he paddles off after a tail slap
+
+const along = (x: number, z: number, heading: number, k: number) => ({ x: x + Math.sin(heading) * k, z: z + Math.cos(heading) * k });
+const HULL_AT = [-1, -0.5, 0, 0.5, 1];
+
+/** How far a hull at x, z, heading is inside each limit (negative: past it): water under it, the lodge, the canoe
+ *  (given its velocity, also where it will be in a moment). */
+function margins(land: Land, keep: Keep, x: number, z: number, heading: number, canoeV?: { x: number; z: number }) {
+  let water = Infinity, lodge = Infinity, canoe = Infinity;
+  const c = keep.canoe, ahead = canoeV ? AHEAD : [0];
+  for (const k of HULL_AT) {
+    const p = along(x, z, heading, k * HALF_HULL), need = k === 0 ? HULL_DEPTH : Math.abs(k) === 1 ? END_DEPTH : (HULL_DEPTH + END_DEPTH) / 2;
+    water = Math.min(water, depthAt(land, p.x, p.z) - need);
+    if (keep.lodge) lodge = Math.min(lodge, Math.hypot(p.x - keep.lodge.x, p.z - keep.lodge.z) - keep.lodge.r - LODGE_GAP);
+    if (c) for (const s of ahead) {
+      const cx = c.x + (canoeV?.x ?? 0) * s, cz = c.z + (canoeV?.z ?? 0) * s;
+      // Paddled, it may turn on the spot: the circle its stern sweeps. Lying, its hull.
+      if (c.riding) canoe = Math.min(canoe, Math.hypot(p.x - cx, p.z - cz) - SWING);
+      else for (const j of HULL_AT) {
+        const q = along(cx, cz, c.heading, j * HALF_HULL);
+        canoe = Math.min(canoe, Math.hypot(p.x - q.x, p.z - q.z) - CANOE_GAP);
+      }
+    }
+  }
+  return { water, lodge, canoe };
+}
+type Margins = ReturnType<typeof margins>;
+const fits = (m: Margins) => m.water >= 0 && m.lodge >= 0 && m.canoe >= 0;
+/** A move from `was` to `now` is allowed when every limit is kept, or one already broken (the canoe paddled up to
+ *  him) gets no worse; getting out from under a canoe, the canoe's limit is not asked (it gets worse on the way out
+ *  before it gets better, as his hull slides along it). */
+const allowed = (was: Margins, now: Margins, limits: readonly (keyof Margins)[] = LIMITS) => limits.every((k) => now[k] >= 0 || now[k] >= was[k]);
+const LIMITS = ["water", "lodge", "canoe"] as const, OUT_FROM_UNDER = ["water", "lodge"] as const;
+
+const angleOf = (land: Land, p: { x: number; z: number }) => Math.atan2(p.z - land.pond.z, p.x - land.pond.x);
+/** The heading round the pond at angle a, going `dir` round. */
+const roundHeading = (a: number, dir: number) => headingOf(-Math.sin(a) * dir, Math.cos(a) * dir);
+
+/** His lane: at each angle round the pond the distance out where his hull, lying round it, keeps clearest of the
+ *  shore and the lodge, out towards the shore (past the race's buoys, so a canoe racing round them passes beside him);
+ *  smoothed, so he paddles it in an even curve. Made again when the water has risen. */
+function laneOf(e: Elephant, land: Land, keep: Keep) {
+  if (e.lane && Math.abs(e.lane.water - land.water) < 0.01) return e.lane.r;
+  const { pond } = land, lodge = { lodge: keep.lodge }, raw: number[] = [];
+  for (let i = 0; i < LANE; i++) {
+    const a = i / LANE * TAU;
+    let best = pond.radius * 0.75, score = -Infinity;
+    for (let r = pond.radius * 0.45; r < pond.radius * 1.4; r += 0.05) {
+      const m = margins(land, lodge, pond.x + Math.cos(a) * r, pond.z + Math.sin(a) * r, roundHeading(a, 1));
+      const s = Math.min(m.water * 3, m.lodge, 0.25) + r * 0.05;
+      if (s > score) { score = s; best = r; }
+    }
+    raw.push(best);
+  }
+  const r = raw.map((_, i) => (raw[(i + LANE - 1) % LANE]! + 2 * raw[i]! + raw[(i + 1) % LANE]!) / 4);
+  e.lane = { water: land.water, r };
+  return r;
+}
+/** The point of his lane at angle a. */
+function lanePoint(e: Elephant, land: Land, keep: Keep, a: number) {
+  const r = laneOf(e, land, keep), t = ((a / TAU) % 1 + 1) % 1 * LANE, i = Math.floor(t), f = t - i;
+  const d = lerp(r[i % LANE]!, r[(i + 1) % LANE]!, f);
+  return { x: land.pond.x + Math.cos(a) * d, z: land.pond.z + Math.sin(a) * d };
+}
+
+export function makeElephant(land: Land, random: Random, keep: Keep = {}): Elephant {
+  const e: Elephant = {
+    x: land.pond.x, z: land.pond.z, heading: 0, speed: 0, dir: random() < 0.5 ? 1 : -1, phase: 0, trunk: 0, goal: { x: 0, z: 0 },
+    stop: 0, trumpeted: false, calls: 0, fright: 0, wake: 0, stuck: 0, back: 0, canoeV: { x: 0, z: 0 },
+  };
+  for (let i = 0; i < 24; i++) {
+    const a = random() * TAU, p = lanePoint(e, land, keep, a), heading = roundHeading(a, e.dir);
+    Object.assign(e, p, { heading, goal: p });
+    if (fits(margins(land, keep, p.x, p.z, heading))) break;
+  }
+  return e;
+}
+
+/** A tail slap at `at`: off fast for a few seconds, to his lane on the far side of the pond from it. */
+export function frightenElephant(e: Elephant, land: Land, keep: Keep, at: { x: number; z: number }) {
+  const from = Math.hypot(at.x - land.pond.x, at.z - land.pond.z) > 0.3 ? at : { x: e.x - Math.sin(e.heading), z: e.z - Math.cos(e.heading) };
+  e.goal = lanePoint(e, land, keep, angleOf(land, from) + Math.PI);
+  Object.assign(e, { fright: FRIGHT, stop: 0, stuck: 0, back: 0 });
+}
+
+/** Paddles on round the pond along his lane, keeping his hull on the water, off the lodge and away from the canoe;
+ *  stops and trumpets once at a beaver that comes close; paddles off fast for a while after a tail slap. */
+export function stepElephant(e: Elephant, land: Land, threat: Threat, keep: Keep, dt: number, _random: Random, splashes: Splash[] = []) {
+  const scared = e.fright > 0;
+  e.fright = Math.max(0, e.fright - dt);
+  if (scared && e.fright === 0) {
+    // Back on his lane after a fright: round it the way he faces.
+    const a = angleOf(land, e);
+    if (Math.cos(turnTo(e.heading, roundHeading(a, e.dir))) < -0.3) e.dir = -e.dir;
+  }
+  // Blocked (a canoe on his lane): he backs water along it until he has room to turn the hull about, then goes back
+  // the other way round.
+  const room = (side: number) => [1, 2, 3].every((k) => fits(margins(land, keep, e.x, e.z, e.heading + side * k * Math.PI / 4)));
+  if (e.stuck > 2.5) {
+    e.stuck = 0;
+    if (room(1) || room(-1)) e.dir = -e.dir;
+    else e.back = 40;
+  }
+  // Backing, he goes the other way round stern first.
+  const way = e.back > 0 ? -e.dir : e.dir;
+  if (!scared) e.goal = lanePoint(e, land, keep, angleOf(land, e) + way * LEAD);
+  // The beaver: noticed once as it comes close (a stop, the trunk up, one trumpet), again once it went well away.
+  const beaver = far(threat, e.x, e.z);
+  if (beaver > ELEPHANT_AGAIN) e.trumpeted = false;
+  if (!scared && !e.trumpeted && beaver < ELEPHANT_NOTICE) { e.trumpeted = true; e.stop = STOP; e.calls++; }
+  e.stop = scared ? 0 : Math.max(0, e.stop - dt);
+  e.trunk = clamp(e.trunk + dt * (e.stop > 0.5 ? 3 : -1.5), 0, 1);
+  // How the canoe moves (a jump is a teleport or getting in: not a move).
+  const c = keep.canoe, cw = e.canoeWas;
+  if (c && cw && dt > 0 && Math.hypot(c.x - cw.x, c.z - cw.z) < 0.5) {
+    e.canoeV.x = lerp(e.canoeV.x, (c.x - cw.x) / dt, Math.min(1, dt * 5)); e.canoeV.z = lerp(e.canoeV.z, (c.z - cw.z) / dt, Math.min(1, dt * 5));
+  } else e.canoeV.x = e.canoeV.z = 0;
+  e.canoeWas = c ? { x: c.x, z: c.z } : undefined;
+  const moving = Math.hypot(e.canoeV.x, e.canoeV.z) > 0.1 ? e.canoeV : undefined;
+  const was = margins(land, keep, e.x, e.z, e.heading);
+  // A canoe left lying across him (or paddled onto him): out from under it, away from its middle, ahead or stern first.
+  const under = was.canoe < 0 && !!c, limits = under ? OUT_FROM_UNDER : LIMITS;
+  if (under && !scared) {
+    const ax = e.x - c.x, az = e.z - c.z, d = Math.max(0.1, Math.hypot(ax, az));
+    e.goal = { x: e.x + ax / d * 2, z: e.z + az / d * 2 };
+    e.back = Math.sin(e.heading) * ax + Math.cos(e.heading) * az < 0 ? Math.max(e.back, 0.3) : 0;
+    e.stuck = 0;
+  }
+  const coming = !!moving && margins(land, keep, e.x, e.z, e.heading, moving).canoe < 0.3;
+  // Stopped, he still paddles out of the way of a canoe that comes alongside; one coming at him, he hurries from.
+  if (coming) e.stop = Math.min(e.stop, 1.2); // a short stop: the trunk up and down again, then he has to paddle
+  const want = scared || coming ? FLEE_SPEED : e.stop > 0 && was.canoe > 0.4 ? 0 : CRUISE;
+  e.speed = lerp(e.speed, want, Math.min(1, dt * (scared || coming || e.stop > 0 ? 2.5 : 0.8)));
+  // The heading that goes best towards the goal and stays well inside the limits a metre on; a canoe coming at him:
+  // out of its way first, to the side, letting it pass.
+  const toGoal = e.back > 0 ? headingOf(e.x - e.goal.x, e.z - e.goal.z) : headingOf(e.goal.x - e.x, e.goal.z - e.z);
+  let best = e.heading, score = -Infinity;
+  for (let k = -10; k <= 10; k++) { // all round: out of a corner the way out may lie behind him
+    const h = e.heading + k * 0.3, ahead = along(e.x, e.z, h, e.back > 0 ? -0.6 : 1), m = margins(land, keep, ahead.x, ahead.z, h, moving);
+    const s = Math.cos(turnTo(h, toGoal)) * (coming ? 0.3 : 1) + 2 * Math.min(0, m.water * 4, m.lodge, m.canoe) + Math.min(0.3, m.lodge, m.canoe, 0.3 + (m.water - 0.05) * 6)
+      + (coming ? 3 * Math.min(1, m.canoe) : 0) - Math.abs(k) * 0.015;
+    if (s > score) { score = s; best = h; }
+  }
+  // A canoe crossing his way: where he is, it passes clearer than anywhere he could paddle to; he holds water and
+  // lets it by (backing a little when it comes closer still).
+  let hold = false;
+  if (coming && e.back <= 0) {
+    const here = margins(land, keep, e.x, e.z, e.heading, moving).canoe, best1 = along(e.x, e.z, best, 1);
+    hold = here >= margins(land, keep, best1.x, best1.z, best, moving).canoe;
+    if (hold) {
+      e.speed = lerp(e.speed, 0, Math.min(1, dt * 4));
+      const back = along(e.x, e.z, e.heading, -BACK * dt);
+      if (margins(land, keep, back.x, back.z, e.heading, moving).canoe > here) {
+        const m = margins(land, keep, back.x, back.z, e.heading);
+        if (allowed(was, m)) { e.x = back.x; e.z = back.z; }
+      }
+    }
+  }
+  // The turn he wants; if his bow or stern would hit something that way, the other way round.
+  const h = e.heading + clamp(turnTo(e.heading, best), -1, 1) * dt * (scared || coming ? 1.6 : 0.7), other = 2 * e.heading - h;
+  if (allowed(was, margins(land, keep, e.x, e.z, h), limits)) e.heading = Math.atan2(Math.sin(h), Math.cos(h));
+  else if (allowed(was, margins(land, keep, e.x, e.z, other), limits)) e.heading = Math.atan2(Math.sin(other), Math.cos(other));
+  // Ahead; or backing water, out of a corner.
+  e.back = Math.max(0, e.back - dt);
+  // Backing, now and then a look whether there is room to turn about yet.
+  if (e.back > 0 && !scared && e.back % 0.25 < dt && (room(1) || room(-1))) { e.back = 0; e.dir = -e.dir; }
+  const next = along(e.x, e.z, e.heading, e.back > 0 ? -BACK * dt : hold ? 0 : e.speed * dt);
+  const goalWas = Math.hypot(e.goal.x - e.x, e.goal.z - e.z);
+  if (allowed(was, margins(land, keep, next.x, next.z, e.heading), limits)) { e.x = next.x; e.z = next.z; }
+  else if (e.back > 0) e.back = 0;
+  else { e.speed *= 0.5; e.stuck += dt * 2; }
+  // Getting no nearer his goal while he means to paddle: something is in the way.
+  const gained = goalWas - Math.hypot(e.goal.x - e.x, e.goal.z - e.z);
+  e.stuck = e.back <= 0 && gained < want * 0.25 * dt ? e.stuck + dt : Math.max(0, e.stuck - dt * 0.5);
+  e.phase += dt * (0.5 + e.speed * 9);
+  e.wake -= dt * e.speed;
+  if (e.wake <= 0 && e.speed > 0.6) { splashes.push({ x: e.x, z: e.z, size: 0.4 }); e.wake = 0.5; }
+}
+
 // ---- a tail slap: the alarm --------------------------------------------------------------------------------------
 
-export interface Animals { school: School; birds: Bird[]; frogs: Frog[]; ducks: Duck[]; deer?: Deer[]; owl?: Owl }
+export interface Animals { school: School; birds: Bird[]; frogs: Frog[]; ducks: Duck[]; deer?: Deer[]; owl?: Owl; elephant?: Elephant }
 
 /** A tail slap at `at`: everything within `reach` metres flees as from a beaver right there. Fish dart off, frogs on
  *  the shore leap in, birds on the ground fly up, ducks take off and circle the clearing. Each comes back by its own
  *  rules (frogs swim home, birds land away from it, ducks come down on the pond). Returns how many reacted. */
-export function startle(animals: Animals, land: Land, perches: Perch[], at: { x: number; z: number }, reach: number, random: Random, splashes: Splash[] = []) {
+export function startle(animals: Animals, land: Land, perches: Perch[], at: { x: number; z: number }, reach: number, random: Random, splashes: Splash[] = [], keep?: Keep) {
   const threat: Threat = { x: at.x, y: land.water, z: at.z, speed: 2, swimming: true };
   const near = (o: { x: number; z: number }) => far(threat, o.x, o.z) < reach;
   let count = 0;
@@ -845,5 +1059,8 @@ export function startle(animals: Animals, land: Land, perches: Perch[], at: { x:
   }
   // Deer hear it far across the clearing.
   for (const d of animals.deer ?? []) if (d.state !== "away" && d.state !== "flee" && far(threat, d.x, d.z) < Math.max(reach, DEER_HEAR * land.rim)) { flee(d, land, at); count++; }
+  // The canoe elephant paddles off to the far side.
+  const e = animals.elephant;
+  if (e && near(e)) { frightenElephant(e, land, keep ?? {}, at); splashes.push({ x: e.x, z: e.z, size: 0.5 }); count++; }
   return count;
 }
