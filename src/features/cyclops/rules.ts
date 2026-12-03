@@ -9,6 +9,7 @@
 // runs and it has not risen yet this clearing day. Passing the clearing's dawn clears that flag. A race starting while
 // it is up sends it down at once. Nothing here is kept or sent: each player has their own, for one visit.
 import { BASIN, heightAt, overBasin, WATER_LEVEL } from "../../world/terrain.ts";
+// The mushrooms own how passing the clearing's dawn is told (the issue asks to reuse it): one rule for both days.
 import { passedDawn } from "../mushrooms/rules.ts";
 
 export interface XZ { x: number; z: number }

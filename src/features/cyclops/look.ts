@@ -1,4 +1,4 @@
-// What the Cyclops looks like: an original giant of this pond, built from simple shapes with vertex colours under one
+// What the Cyclops looks like: an original creature of this pond, built from simple shapes with vertex colours under one
 // plain daylight-lit material, wet and a little shiny. A broad, round-shouldered body of grey-green mossy skin, long
 // arms hanging into the water, a short neck and a round head with one large amber eye under a heavy brow, small
 // pointed ears and a wide flat mouth; pondweed hangs off its head and shoulders like hair. Three meshes: the body, the

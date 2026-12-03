@@ -21,12 +21,12 @@ export const cyclops = (kit: Kit): Station[] => {
     ["Wake the cyclops", async () => {
       if (!pond) return skip("no pond");
       const canoe = (window as { canoe?: CanoeDebug }).canoe ?? skip("no canoe feature");
-      const giant = (window as { cyclops?: CyclopsDebug }).cyclops ?? skip("no cyclops feature");
+      const cyclops = (window as { cyclops?: CyclopsDebug }).cyclops ?? skip("no cyclops feature");
       if (player.afloat) await walkTo(world.spawn.x, world.spawn.z, { arrived: () => !player.afloat, limit: 40 });
       expect(!player.carrying, "wanted to start with empty paws, a stick in them");
-      await until(() => giant.state === "asleep", 12, `before the canoe went out the cyclops is ${giant.state}`); // a round before may have left it up
-      giant.dawn(); // a new day for it: it may rise this round
-      expect(!giant.shown, "before the canoe went out the cyclops is drawn");
+      await until(() => cyclops.state === "asleep", 12, `before the canoe went out the cyclops is ${cyclops.state}`); // a round before may have left it up
+      cyclops.dawn(); // a new day for it: it may rise this round
+      expect(!cyclops.shown, "before the canoe went out the cyclops is drawn");
       // Listening from before the beaver gets in: where the pond is low, the canoe slides out from its bank right over
       // the basin's edge.
       const rose = after("cyclopsRise");
@@ -45,8 +45,8 @@ export const cyclops = (kit: Kit): Station[] => {
       const stop = everyStep(() => {
         if (!player.riding) fell = true;
         off = Math.max(off, Math.abs(player.feet.y - (player.waterLevel ?? 0)));
-        if (giant.state !== "asleep") {
-          const at = giant.at, face = Math.atan2(at.x - player.feet.x, at.z - player.feet.z), yaw = face + Math.PI;
+        if (cyclops.state !== "asleep") {
+          const at = cyclops.at, face = Math.atan2(at.x - player.feet.x, at.z - player.feet.z), yaw = face + Math.PI;
           player.camera.turn(Math.atan2(Math.sin(yaw - player.camera.yaw), Math.cos(yaw - player.camera.yaw)) * 0.05, 0);
           if (!zoomed) { zoomed = true; player.camera.zoom(2.2); } // back, to take in all of it
         } else if (zoomed) { zoomed = false; player.camera.zoom(1 / 2.2); }
@@ -69,7 +69,7 @@ export const cyclops = (kit: Kit): Station[] => {
           }
         } finally { want.to = undefined; want.side = 0; }
       };
-      const basin = giant.basin;
+      const basin = cyclops.basin;
       // West of the pond's middle, clear of the lodge and of the race's start line (it lies east of the basin's
       // middle and counts only eastwards): from there, and from the bank south of it, the way to the basin never
       // crosses it eastwards.
@@ -78,26 +78,26 @@ export const cyclops = (kit: Kit): Station[] => {
         // 2. Out over the basin (or already there): it rises beside the canoe.
         if (player.feet.z > pond.z) await paddle(west, 0.8, rose);
         await paddle(basin, 0.8, rose);
-        await until(rose, 4, `over the basin at ${player.feet.x.toFixed(1)}, ${player.feet.z.toFixed(1)}, the cyclops never rose (${giant.state})`);
-        expect(giant.shown && giant.risenToday, `it rose, but it is ${giant.shown ? "shown" : "hidden"}, risen today: ${giant.risenToday}`);
-        const from = giant.at, near = Math.hypot(from.x - player.feet.x, from.z - player.feet.z);
+        await until(rose, 4, `over the basin at ${player.feet.x.toFixed(1)}, ${player.feet.z.toFixed(1)}, the cyclops never rose (${cyclops.state})`);
+        expect(cyclops.shown && cyclops.risenToday, `it rose, but it is ${cyclops.shown ? "shown" : "hidden"}, risen today: ${cyclops.risenToday}`);
+        const from = cyclops.at, near = Math.hypot(from.x - player.feet.x, from.z - player.feet.z);
         expect(near > 1 && near < 4, `it rose ${near.toFixed(1)} m from the canoe, not beside it`);
         // 3. Up, it watches the canoe with its eye; blinks; sinks; gone.
         const blinked = after("cyclopsBlink"), sank = after("cyclopsSink");
-        await until(() => giant.state === "watching", 6, `rising for 6 s, it is ${giant.state}`);
-        await until(() => giant.looking, 1.5, "it watches, but its eye is not on the canoe");
+        await until(() => cyclops.state === "watching", 6, `rising for 6 s, it is ${cyclops.state}`);
+        await until(() => cyclops.looking, 1.5, "it watches, but its eye is not on the canoe");
         await until(blinked, 6, "it watched for 6 s, it never blinked");
-        expect(giant.state === "watching" && giant.looking, `it blinked, but it is ${giant.state}, ${giant.looking ? "looking" : "not looking"} at the canoe`);
-        await until(sank, 5, `it blinked, it never sank (${giant.state})`);
-        await until(() => giant.state === "asleep", 6, `sinking for 6 s, it is ${giant.state}`);
-        expect(!giant.shown, "asleep again, but still drawn");
+        expect(cyclops.state === "watching" && cyclops.looking, `it blinked, but it is ${cyclops.state}, ${cyclops.looking ? "looking" : "not looking"} at the canoe`);
+        await until(sank, 5, `it blinked, it never sank (${cyclops.state})`);
+        await until(() => cyclops.state === "asleep", 6, `sinking for 6 s, it is ${cyclops.state}`);
+        expect(!cyclops.shown, "asleep again, but still drawn");
         expect(!!last.cyclopsRise?.place && !!last.cyclopsSink?.place, "rise and sink without a place");
         // 4. Away from the basin and over it again: once a day, it stays down.
         const again = after("cyclopsRise");
         await paddle(west, 0.8);
         await paddle(basin, 0.8);
         await wait(3);
-        expect(!again() && giant.state === "asleep", `over the basin again the same day, it ${again() ? "rose again" : `is ${giant.state}`}`);
+        expect(!again() && cyclops.state === "asleep", `over the basin again the same day, it ${again() ? "rose again" : `is ${cyclops.state}`}`);
         // 5. Back to the canoe's bank, south of the basin, until it stops at the shore.
         want.to = new Vector3(canoe.bank.x, 0, canoe.bank.z);
         try {
