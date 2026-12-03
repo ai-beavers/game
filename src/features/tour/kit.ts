@@ -86,8 +86,9 @@ export interface Kit {
   flat(x: number, z: number): number;
   walkTo(x: number, z: number, options?: { run?: number; near?: number; arrived?: () => boolean; limit?: number; hop?: boolean }): Promise<void>;
   /** Walks to where(attempt) (up to three tries) until E offers `action`; with `text`, only that offer: walking past
-   *  another thing with the same action (the lightbulb's cord on the way to the canoe) does not stop it. */
-  reach(action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop?: boolean, text?: string): Promise<void>;
+   *  another thing with the same action (the lightbulb's cord on the way to the canoe) does not stop it. there: only
+   *  where it also says so (the trading post's spot of one good, not the one beside it). */
+  reach(action: Offer["action"], where: (attempt: number) => { x: number; z: number }, hop?: boolean, text?: string, there?: () => boolean): Promise<void>;
   /** The last of each event the tour counts. */
   last: Partial<GameEvents>;
   /** Throws why unless ok. */

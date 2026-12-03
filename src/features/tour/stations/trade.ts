@@ -1,24 +1,30 @@
 // Trading: a stick carried to the trading post and paid in for a pinecone, which goes into the backpack. On the way
 // the stick is shown at the building site, where E must still build it into the dam: the post never takes the
 // dam's prompt. Then the pinecone sold back to the post for a coin from the paw, and bought again with that coin.
+// Trading in a crowd: another beaver stands in front of the pinecone's spot, and the stick still buys a pinecone: the
+// beaver goes round it to the pinecone's spot, and never pays at the feather's beside it (issue 189).
 import { SLOTS } from "../../build/rules.ts";
 import { shelf } from "../../trade/hold.ts";
 import { POST_GOODS as GOODS, type Ledger } from "../../trade/ledger.ts";
 import { FRONT, standAt } from "../../trade/place.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
+import { visit } from "../visitor.ts";
+import { toSpot } from "./post.ts";
 
 /** What the trade feature puts on window for tools (src/features/trade/index.ts); only the part the tour needs. */
 interface TradeDebug { state: Ledger; held: string | undefined; coins: number }
+/** What the net feature puts on window for tools (src/features/net/index.ts); only the part the tour needs. */
+interface NetDebug { connected: boolean; drawn(id: number): { x: number; z: number } | undefined }
+
+/** m in front of the pinecone's standing place where the other beaver stands: in the way of a beaver coming in. */
+const IN_THE_WAY = 0.3;
 
 export const trading = (kit: Kit): Station[] => {
-  const { player, world, live, expect, until, tap, key, after, last, hudText, needBuild, fetchStick, reach, walkTo, loose } = kit;
+  const { player, world, live, expect, until, tap, key, after, last, hudText, needBuild, fetchStick, walkTo, loose } = kit;
   const spot = GOODS.findIndex((g) => g.id === "pinecone"), stand = standAt(spot);
-  /** Up to the pinecone's spot on the counter from in front of it, as a beaver coming from the meadow does. */
-  const toPinecone = async () => {
-    await walkTo(stand.x + FRONT.x * 1.4, stand.z + FRONT.z * 1.4, { near: 0.4, hop: true, limit: 60 });
-    await reach("trade", () => stand);
-  };
+  /** Up to the pinecone's spot on the counter, and no other spot. */
+  const toPinecone = () => toSpot(kit, spot);
   return [
     ["Trade a stick", async () => {
       const b = needBuild(), trade = (window as { trade?: TradeDebug }).trade ?? skip("no trade feature");
@@ -96,6 +102,27 @@ export const trading = (kit: Kit): Station[] => {
       await until(() => hudText(`hotbar-count-${back}`) === `×${owned}`, 2, `the hotbar's pinecone slot says "${hudText(`hotbar-count-${back}`)}", not "×${owned}"`);
       await until(() => hudText("coins-count") === String(coins), 2, `the coin counter says "${hudText("coins-count")}", not "${coins}"`);
       await until(() => (player.motion.reachBack ?? 0) === 0, 3, "the paw stayed at the backpack");
+    }, "Trading"],
+    ["Trade past a beaver", async () => {
+      needBuild();
+      const trade = (window as { trade?: TradeDebug }).trade ?? skip("no trade feature");
+      const net = (window as { net?: NetDebug }).net, good = GOODS[spot]!.id;
+      if (!net?.connected) return skip("no connection to a server");
+      await fetchStick();
+      const visitor = await visit("Visitor");
+      try {
+        const at = { x: stand.x + FRONT.x * IN_THE_WAY, z: stand.z + FRONT.z * IN_THE_WAY };
+        visitor.stand({ ...at, y: world.heightAt(at.x, at.z) }, Math.atan2(-FRONT.x, -FRONT.z));
+        await until(() => { const d = net.drawn(visitor.id); return !!d && Math.hypot(d.x - at.x, d.z - at.z) < 0.1; }, 5, `the visitor (id ${visitor.id}) never stood in front of the pinecone's spot`);
+        await toPinecone();
+        const text = "Trade for pinecone, 0/1";
+        expect(player.offer()!.text === text, `with another beaver in front of the pinecone, E offers "${player.offer()!.text}", not "${text}"`);
+        const owned = trade.state.owned[good] ?? 0, traded = after("goodTraded");
+        await tap("act");
+        await until(traded, 6, "paid a stick beside another beaver, no pinecone went into the backpack");
+        expect(last.goodTraded!.good === good && last.goodTraded!.count === owned + 1, `the backpack got ${last.goodTraded!.good} ×${last.goodTraded!.count}, not ${good} ×${owned + 1}`);
+        await until(() => (player.motion.reachBack ?? 0) === 0, 3, "the paw stayed at the backpack");
+      } finally { visitor.close(); }
     }, "Trading"],
   ];
 };
