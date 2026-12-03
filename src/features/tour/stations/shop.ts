@@ -1,7 +1,9 @@
 // The Shop: walk to it, in through the doorway, Use at the counter, buy the cheapest Outfit there is and wear it,
 // then put the default look back on. The Shark, the dearest: bought the same way, its hood in place of the felt hat,
 // its fin standing up over the head, and taken off again for the hat. Fish, the same way: the fish hat on the crown,
-// its mouth ahead over the brow and its tail fin up behind, and off again for the hat. Played through input as a person would; only the Experience to pay with is
+// its mouth ahead over the brow and its tail fin up behind, and off again for the hat. Raccoon, the same way: the
+// raccoon hood over the crown, its two ears up on either side and its mask band ahead over the brow, and off again
+// for the hat. Played through input as a person would; only the Experience to pay with is
 // given to the tour's own saved game (building enough sticks first is too slow for the fast tour).
 // Pick a class: at the same counter, Swimmer, then a swim across the pond timed; Gnawer, then a tree gnawed down with
 // its bites timed and counted and gnawed into wood (left lying, it would block a neighbour's foot for good); then back
@@ -133,10 +135,11 @@ export const shopping = (kit: Kit): Station[] => {
       const had = shop.state.experience;
       const head = beaver.root.getDescendants(false, (n) => n.name === "head")[0] ?? skip("the beaver has no head bone");
       const part = (name: string) => beaver.root.getChildMeshes(false).find((m) => m.name === name && m.parent === head);
-      const hood = part("hood"), felt = part("hat");
+      const hood = part("hood"), felt = part("hat"), raccoon = part("raccoon hood");
+      expect(!!raccoon, "the beaver's head has no raccoon hood");
       expect(!!hood && !!felt, `the beaver's head has ${hood ? "" : "no hood"}${!hood && !felt ? " and " : ""}${felt ? "" : "no felt hat"}`);
       const shown = (m: AbstractMesh) => m.isEnabled() && m.isVisible;
-      expect(shown(felt!) && !shown(hood!), "before the Shark the beaver does not wear its felt hat alone");
+      expect(shown(felt!) && !shown(hood!) && !shown(raccoon!), "before the Shark the beaver does not wear its felt hat alone");
 
       await toCounter(shop);
       const buy = button(`Buy ${shark.name}`);
@@ -145,7 +148,7 @@ export const shopping = (kit: Kit): Station[] => {
       await until(() => experience() === had - shark.price, 2, `bought the Shark: Experience went from ${had} to ${experience()}, not down by ${shark.price}`);
       expect(!!button(`Wearing ${shark.name}`), "the panel does not say the Shark is worn");
       expect(same(beaver.look, shark) && beaver.look.headwear === "hood", "the beaver's look is not the Shark's: hood, slate shirt and grey hood");
-      expect(shown(hood!) && !shown(felt!), `wearing the Shark the hood is ${shown(hood!) ? "shown" : "hidden"} and the felt hat ${shown(felt!) ? "shown" : "hidden"}`);
+      expect(shown(hood!) && !shown(felt!) && !shown(raccoon!), `wearing the Shark the hood is ${shown(hood!) ? "shown" : "hidden"}, the felt hat ${shown(felt!) ? "shown" : "hidden"} and the raccoon hood ${shown(raccoon!) ? "shown" : "hidden"}`);
       // The hood's highest point, its fin, stands above every bit of the beaver's own head.
       const highest = (m: AbstractMesh, skinned: boolean) => {
         const data = m.getPositionData(skinned, skinned), world = m.computeWorldMatrix(true), at = new Vector3();
@@ -167,7 +170,7 @@ export const shopping = (kit: Kit): Station[] => {
       // Classic again, for free: the felt hat back, the hood off.
       button(`Wear ${classic.name}`)?.click();
       await until(() => same(beaver.look, classic), 2, "Wear Classic did not bring the default look back");
-      expect(beaver.look.headwear === "felt" && shown(felt!) && !shown(hood!), `wearing Classic the hood is ${shown(hood!) ? "shown" : "hidden"} and the felt hat ${shown(felt!) ? "shown" : "hidden"}`);
+      expect(beaver.look.headwear === "felt" && shown(felt!) && !shown(hood!) && !shown(raccoon!), `wearing Classic the hood is ${shown(hood!) ? "shown" : "hidden"}, the felt hat ${shown(felt!) ? "shown" : "hidden"} and the raccoon hood ${shown(raccoon!) ? "shown" : "hidden"}`);
       expect(experience() === had - shark.price, `wearing Classic changed the Experience to ${experience()}`);
       expect(!!button(`Wear ${shark.name}`), "the Shark is not kept to wear again after taking it off");
       await closePanel();
@@ -180,11 +183,11 @@ export const shopping = (kit: Kit): Station[] => {
       const had = shop.state.experience;
       const head = beaver.root.getDescendants(false, (n) => n.name === "head")[0] as TransformNode | undefined ?? skip("the beaver has no head bone");
       const part = (name: string) => beaver.root.getChildMeshes(false).find((m) => m.name === name && m.parent === head);
-      const hat = part("fish hat"), hood = part("hood"), felt = part("hat");
-      expect(!!hat && !!hood && !!felt, `the beaver's head lacks ${[hat ? "" : "the fish hat", hood ? "" : "the hood", felt ? "" : "the felt hat"].filter(Boolean).join(", ")}`);
+      const hat = part("fish hat"), hood = part("hood"), felt = part("hat"), raccoon = part("raccoon hood");
+      expect(!!hat && !!hood && !!felt && !!raccoon, `the beaver's head lacks ${[hat ? "" : "the fish hat", hood ? "" : "the hood", felt ? "" : "the felt hat", raccoon ? "" : "the raccoon hood"].filter(Boolean).join(", ")}`);
       const shown = (m: AbstractMesh) => m.isEnabled() && m.isVisible;
-      const worn = () => `the fish hat ${shown(hat!) ? "shown" : "hidden"}, the felt hat ${shown(felt!) ? "shown" : "hidden"}, the hood ${shown(hood!) ? "shown" : "hidden"}`;
-      expect(shown(felt!) && !shown(hat!) && !shown(hood!), `before Fish the beaver does not wear its felt hat alone: ${worn()}`);
+      const worn = () => `the fish hat ${shown(hat!) ? "shown" : "hidden"}, the felt hat ${shown(felt!) ? "shown" : "hidden"}, the hood ${shown(hood!) ? "shown" : "hidden"}, the raccoon hood ${shown(raccoon!) ? "shown" : "hidden"}`;
+      expect(shown(felt!) && !shown(hat!) && !shown(hood!) && !shown(raccoon!), `before Fish the beaver does not wear its felt hat alone: ${worn()}`);
 
       await toCounter(shop);
       const buy = button(`Buy ${fish.name}`);
@@ -193,7 +196,7 @@ export const shopping = (kit: Kit): Station[] => {
       await until(() => experience() === had - fish.price, 2, `bought Fish: Experience went from ${had} to ${experience()}, not down by ${fish.price}`);
       expect(!!button(`Wearing ${fish.name}`), "the panel does not say Fish is worn");
       expect(same(beaver.look, fish) && beaver.look.headwear === "fish", "the beaver's look is not Fish's: the fish hat, the teal shirt and the olive-silver fish");
-      expect(shown(hat!) && !shown(felt!) && !shown(hood!), `wearing Fish: ${worn()}`);
+      expect(shown(hat!) && !shown(felt!) && !shown(hood!) && !shown(raccoon!), `wearing Fish: ${worn()}`);
 
       // Where the fish sits, in the head's own frame (x across, y up, z ahead), against the skull measured from the coat.
       head.computeWorldMatrix(true);
@@ -222,9 +225,69 @@ export const shopping = (kit: Kit): Station[] => {
       // Classic again, for free: the felt hat back, the fish hat off; Fish kept to wear again.
       button(`Wear ${classic.name}`)?.click();
       await until(() => same(beaver.look, classic), 2, "Wear Classic did not bring the default look back");
-      expect(shown(felt!) && !shown(hat!) && !shown(hood!), `wearing Classic: ${worn()}`);
+      expect(shown(felt!) && !shown(hat!) && !shown(hood!) && !shown(raccoon!), `wearing Classic: ${worn()}`);
       expect(experience() === had - fish.price, `wearing Classic changed the Experience to ${experience()}`);
       expect(!!button(`Wear ${fish.name}`), "Fish is not kept to wear again after taking it off");
+      await closePanel();
+    }, "Shopping"],
+    ["Wear the raccoon hood", async () => {
+      const shop = (window as { shop?: ShopDebug }).shop ?? skip("no shop feature");
+      const raccoon = OUTFITS.find((o) => o.id === "raccoon") ?? skip("no Raccoon outfit"), classic = OUTFITS.find((o) => o.id === DEFAULT)!;
+      if (shop.state.owned.includes(raccoon.id) || shop.state.wearing !== DEFAULT) shop.reset(); // bought in an earlier round: the wardrobe anew
+      if (shop.state.experience < raccoon.price) shop.give(raccoon.price - shop.state.experience);
+      const had = shop.state.experience;
+      const head = beaver.root.getDescendants(false, (n) => n.name === "head")[0] as TransformNode | undefined ?? skip("the beaver has no head bone");
+      const part = (name: string) => beaver.root.getChildMeshes(false).find((m) => m.name === name && m.parent === head);
+      const hood = part("raccoon hood"), shark = part("hood"), fish = part("fish hat"), felt = part("hat");
+      expect(!!hood && !!shark && !!fish && !!felt, `the beaver's head lacks ${[hood ? "" : "the raccoon hood", shark ? "" : "the Shark's hood", fish ? "" : "the fish hat", felt ? "" : "the felt hat"].filter(Boolean).join(", ")}`);
+      const shown = (m: AbstractMesh) => m.isEnabled() && m.isVisible;
+      const worn = () => `the raccoon hood ${shown(hood!) ? "shown" : "hidden"}, the felt hat ${shown(felt!) ? "shown" : "hidden"}, the Shark's hood ${shown(shark!) ? "shown" : "hidden"}, the fish hat ${shown(fish!) ? "shown" : "hidden"}`;
+      const feltAlone = () => shown(felt!) && !shown(hood!) && !shown(shark!) && !shown(fish!);
+      expect(feltAlone(), `before Raccoon the beaver does not wear its felt hat alone: ${worn()}`);
+
+      await toCounter(shop);
+      const buy = button(`Buy ${raccoon.name}`);
+      expect(!!buy && !buy.disabled, `no button to buy ${raccoon.name} for ${had} Experience (or it is greyed out)`);
+      buy!.click();
+      await until(() => experience() === had - raccoon.price, 2, `bought Raccoon: Experience went from ${had} to ${experience()}, not down by ${raccoon.price}`);
+      expect(!!button(`Wearing ${raccoon.name}`), "the panel does not say Raccoon is worn");
+      expect(same(beaver.look, raccoon) && beaver.look.headwear === "raccoon", "the beaver's look is not Raccoon's: the raccoon hood, the warm grey shirt and the grey hood");
+      expect(shown(hood!) && !shown(felt!) && !shown(shark!) && !shown(fish!), `wearing Raccoon: ${worn()}`);
+
+      // Where the hood sits, in the head's own frame (x across, y up, z ahead), against the skull measured from the coat.
+      head.computeWorldMatrix(true);
+      const toHead = head.getWorldMatrix().clone().invert(), world = hood!.computeWorldMatrix(true), data = hood!.getPositionData(false, false)!, at = new Vector3();
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, front = -Infinity;
+      const ear = { left: new Vector3(0, -Infinity, 0), right: new Vector3(0, -Infinity, 0) };
+      for (let i = 0; i < data.length; i += 3) {
+        Vector3.TransformCoordinatesFromFloatsToRef(data[i]!, data[i + 1]!, data[i + 2]!, world, at);
+        Vector3.TransformCoordinatesToRef(at, toHead, at);
+        minX = Math.min(minX, at.x); maxX = Math.max(maxX, at.x); minY = Math.min(minY, at.y); front = Math.max(front, at.z);
+        const side = at.x < 0 ? "right" : "left";
+        if (at.y > ear[side].y) ear[side] = at.clone();
+      }
+      const { width, top } = skull(beaver, head);
+      expect(width > 0.05, `could not measure the head (${width.toFixed(3)} m across)`);
+      expect(maxX - minX <= width, `the raccoon hood is ${(maxX - minX).toFixed(3)} m across, wider than the head (${width.toFixed(3)} m)`);
+      expect(minY > top - SINK, `the raccoon hood's lowest point is ${minY.toFixed(3)} m up the head, under its crown (${top.toFixed(3)} m): sunk into it`);
+      for (const [side, tip] of Object.entries(ear)) {
+        expect(tip.y > top + 0.03 && Math.abs(tip.x) > 0.02, `the raccoon hood's highest point on the ${side} stands ${(tip.y - top).toFixed(3)} m above the crown, ${tip.x.toFixed(3)} m across: no ear standing up on that side`);
+      }
+      expect(front > 0.05, `the raccoon hood's front, its mask band, reaches only ${front.toFixed(3)} m ahead of the head's centre: it does not face the way the beaver does`);
+      if (live) { // the panel closed a while, for the stream to see the ears and the mask, then open again at the counter
+        await closePanel();
+        await wait(5);
+        await reach("use", () => shop.counter());
+        await tap("act");
+        await until(() => !!panel()?.open, 2, "pressed Use at the counter again, no shop panel opened");
+      }
+
+      // Classic again, for free: the felt hat back alone; Raccoon kept to wear again.
+      button(`Wear ${classic.name}`)?.click();
+      await until(() => same(beaver.look, classic), 2, "Wear Classic did not bring the default look back");
+      expect(feltAlone(), `wearing Classic: ${worn()}`);
+      expect(experience() === had - raccoon.price, `wearing Classic changed the Experience to ${experience()}`);
+      expect(!!button(`Wear ${raccoon.name}`), "Raccoon is not kept to wear again after taking it off");
       await closePanel();
     }, "Shopping"],
     ["Pick a class", async () => {
