@@ -18,6 +18,7 @@ import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder.js";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
 import { ExtrudeShape } from "@babylonjs/core/Meshes/Builders/shapeBuilder.js";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer.js";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
 import { createCoat } from "./fur.ts";
 import beaverGlb from "../../assets/beaver.glb" with { type: "file" };
 import logoPng from "../../assets/logo.png" with { type: "file" };
@@ -249,6 +250,90 @@ function makeFishHat(scene: Scene, head: TransformNode) {
   return { fish, colourBody };
 }
 
+// The Raccoon outfit's hood, worn in the hat's place: a grey shell over the crown and back of the head, open at the
+// face, two round ears with dark rims standing up on top, and a black mask band along its front edge across the brow,
+// just above the eyes (which it leaves bare). One mesh with its colours in the vertices, like the hat; the shell takes
+// the look's hat colour, the ears and the band keep their own. In the head bone's space, fitted to the coat's skull
+// (0.21 m across, the crown 0.183 m up, the brow 0.17 m up at z 0.12, the eyes at y 0.151): the shell is a rounded
+// dome a little outside the fur, its rim lowest behind (above the nape) and highest in front (over the brow), never
+// sunk under the crown by more than the felt hat's brim is, and narrower than the skull.
+const RACCOON_EAR = new Color3(0.035, 0.032, 0.03), RACCOON_EAR_IN = new Color3(0.62, 0.6, 0.57), RACCOON_MASK = new Color3(0.018, 0.017, 0.016);
+const RACCOON_AT = new Vector3(0, 0.1, 0.025); // the dome's centre, m
+const RACCOON_SIZE = { x: 0.098, y: 0.098, ahead: 0.14, behind: 0.12 }; // its radii, m: across, up, to the front, to the back
+const RACCOON_BOX = 0.7; // <1: the dome's sides fuller than an ellipsoid's, as the skull is
+const RACCOON_RIM = { behind: 0.153, ahead: 0.172 }; // m up the head its rim runs, at the back and over the brow
+const RACCOON_BAND = 0.22; // rad of the dome the mask band covers, up from the front rim
+const RACCOON_EARS = { x: 0.056, z: -0.012, up: 0.021, radius: 0.033, flat: 0.009 }; // each ear: out, along, up out of the shell, size, m
+
+function makeRaccoonHood(scene: Scene, head: TransformNode) {
+  const R = RACCOON_SIZE, C = RACCOON_AT;
+  /** A point on the dome: u round the head (0 ahead, π/2 to the left), phi down from its top, out: m off its surface. */
+  const on = (u: number, phi: number, out = 0) => {
+    const across = Math.pow(Math.sin(phi), RACCOON_BOX), ahead = Math.cos(u) >= 0 ? R.ahead : R.behind;
+    return new Vector3((R.x + out) * across * Math.sin(u), C.y + (R.y + out) * Math.cos(phi), C.z + (ahead + out) * across * Math.cos(u));
+  };
+  /** Where the rim is, down from the top, round the head: from over the nape to over the brow. */
+  const rim = (u: number) => Math.acos((RACCOON_RIM.behind + (RACCOON_RIM.ahead - RACCOON_RIM.behind) * (1 + Math.cos(u)) / 2 - C.y) / R.y);
+  /** A patch of the dome as a mesh: around from u0 to u1, down from phi0(u) to phi1(u), out off the surface. */
+  const patch = (name: string, u0: number, u1: number, phi0: (u: number) => number, phi1: (u: number) => number, out: number, rings: number, closed: boolean) => {
+    const around = 32, positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+    for (let i = 0; i <= around; i++) {
+      const u = u0 + (u1 - u0) * i / around;
+      for (let j = 0; j <= rings; j++) {
+        on(u, phi0(u) + (phi1(u) - phi0(u)) * j / rings, out).toArray(positions, positions.length);
+        uvs.push(i / around, j / rings); // unused (no texture), but merged meshes must share their attributes
+      }
+    }
+    for (let i = 0; i < around; i++) for (let j = 0; j < rings; j++) {
+      const a = i * (rings + 1) + j, b = a + rings + 1;
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+    const mesh = new Mesh(name, scene), data = new VertexData();
+    data.positions = positions; data.uvs = uvs; data.indices = indices;
+    data.normals = []; VertexData.ComputeNormals(positions, indices, data.normals);
+    data.applyToMesh(mesh);
+    if (closed) mesh.forceSharedVertices(); // the seam behind welded, so it shades smooth all round
+    return mesh;
+  };
+  const shell = paint(patch("raccoon hood shell", -Math.PI, Math.PI, () => 0.001, rim, 0.004, 12, true), Color3.White()); // its colour from the look
+  const band = paint(patch("raccoon hood mask", -1.25, 1.25, (u) => rim(u) - RACCOON_BAND * (0.6 + 0.4 * Math.cos(u)), (u) => rim(u) + 0.02, 0.0065, 4, false), RACCOON_MASK);
+  // The ears: round and flat, standing up out of the shell a little forward of its top, tipped out to each side; a
+  // pale inside facing ahead, a dark rim round it.
+  const ears = [-1, 1].flatMap((side) => {
+    const e = RACCOON_EARS, foot = on(Math.PI / 2 * side, Math.asin(Math.pow(e.x / R.x, 1 / RACCOON_BOX)));
+    const at = new Vector3(side * e.x, foot.y + e.up, e.z), turn = Matrix.RotationYawPitchRoll(side * -0.25, -0.12, side * -0.3);
+    const disc = (name: string, r: number, flat: number, ahead: number, colour: Color3) => {
+      const m = CreateSphere(name, { diameter: 2, segments: 10 }, scene);
+      m.bakeTransformIntoVertices(Matrix.Scaling(r, r * 1.05, flat).multiply(Matrix.Translation(0, 0, ahead)).multiply(turn).multiply(Matrix.Translation(at.x, at.y, at.z)));
+      return paint(m, colour);
+    };
+    return [disc("raccoon hood ear", e.radius, e.flat, 0, RACCOON_EAR), disc("raccoon hood ear inside", e.radius * 0.68, e.flat * 0.7, e.flat * 0.55, RACCOON_EAR_IN)];
+  });
+  const shellVertices = shell.getTotalVertices();
+  const raccoon = Mesh.MergeMeshes([shell, band, ...ears], true)!;
+  raccoon.name = "raccoon hood";
+  const cloth = new PBRMaterial("raccoon hood cloth", scene);
+  cloth.albedoColor = Color3.White(); // times the vertex colours
+  cloth.metallic = 0;
+  cloth.roughness = 0.9;
+  cloth.backFaceCulling = false; // the shell and band are one sheet thick
+  cloth.twoSidedLighting = true;
+  raccoon.material = cloth;
+  raccoon.parent = head;
+  raccoon.isPickable = false;
+  raccoon.receiveShadows = true; // and so it throws them, as every part of the beaver does (src/light.ts)
+  raccoon.onDisposeObservable.addOnce(() => cloth.dispose());
+  // The shell's vertices come first in the merged mesh: those take the look's colour.
+  const colours = Float32Array.from(raccoon.getVerticesData(VertexBuffer.ColorKind)!);
+  raccoon.setVerticesData(VertexBuffer.ColorKind, colours, true); // updatable from here on
+  const colourRaccoon = (c: RGB) => {
+    for (let i = 0; i < shellVertices; i++) colours.set(c, i * 4);
+    raccoon.updateVerticesData(VertexBuffer.ColorKind, colours);
+  };
+  raccoon.setEnabled(false); // every beaver starts in its hat
+  return { raccoon, colourRaccoon };
+}
+
 export const loadBeaver: LoadBeaver = async (scene) => {
   const [asset, print] = await Promise.all([ImportMeshAsync(beaverGlb, scene, { pluginExtension: ".glb" }), shirtTexture(scene)]);
   for (const group of asset.animationGroups) { group.stop(); group.dispose(); }
@@ -268,15 +353,17 @@ export const loadBeaver: LoadBeaver = async (scene) => {
   const { hat, colourFelt } = makeHat(scene, nodes.get("head")!);
   const { hood, colourShell } = makeHood(scene, nodes.get("head")!);
   const { fish, colourBody } = makeFishHat(scene, nodes.get("head")!);
+  const { raccoon, colourRaccoon } = makeRaccoonHood(scene, nodes.get("head")!);
   const printed = shirtMat.albedoColor.clone();
   const copy = (l: Look): Look => ({ shirt: [...l.shirt], hat: [...l.hat], headwear: l.headwear ?? "felt" });
   let look = copy(DEFAULT_LOOK), headwear = true;
-  // The headwear switch (beaver.hat) and the look together: exactly one of the felt hat, the hood and the fish hat;
-  // none with it off.
+  // The headwear switch (beaver.hat) and the look together: exactly one of the felt hat, the hood, the fish hat and
+  // the raccoon hood; none with it off.
   const wearHeadwear = () => {
     hat.setEnabled(headwear && look.headwear === "felt");
     hood.setEnabled(headwear && look.headwear === "hood");
     fish.setEnabled(headwear && look.headwear === "fish");
+    raccoon.setEnabled(headwear && look.headwear === "raccoon");
   };
   // Where the beaver sees from: the file's mark between its eyes, turned as the head bone is.
   const eyes = nodes.get("eyes")!;
@@ -322,7 +409,7 @@ export const loadBeaver: LoadBeaver = async (scene) => {
     set look(next) {
       look = copy(next);
       shirtMat.albedoColor.set(printed.r * look.shirt[0], printed.g * look.shirt[1], printed.b * look.shirt[2]);
-      ({ felt: colourFelt, hood: colourShell, fish: colourBody })[look.headwear!](look.hat);
+      ({ felt: colourFelt, hood: colourShell, fish: colourBody, raccoon: colourRaccoon })[look.headwear!](look.hat);
       wearHeadwear();
     },
     get coat(): RGB { return [calm.r, calm.g, calm.b]; },

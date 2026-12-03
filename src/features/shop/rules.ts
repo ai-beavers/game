@@ -19,10 +19,10 @@ import { DEFAULT_LOOK, type Headwear, type RGB } from "../../contracts.ts";
 import { SWIM_SPEED } from "../../player/state.ts";
 import { BITE_TIME } from "../build/rules.ts";
 
-export type OutfitId = "classic" | "moss" | "sunset" | "fish" | "disco" | "shark";
+export type OutfitId = "classic" | "moss" | "sunset" | "fish" | "disco" | "raccoon" | "shark";
 /** An Outfit: a matching shirt colour and hat colour, linear RGB 0 … 1, and its price in Experience. headwear: what
- *  it wears on the head: the felt hat, the Shark's hood (hat is then the hood's grey) or the fish hat (hat is then the
- *  fish's body). An Outfit only changes how the beaver looks, never what it can do. */
+ *  it wears on the head: the felt hat, the Shark's hood (hat is then the hood's grey), the fish hat (hat is then the
+ *  fish's body) or the raccoon hood (hat is then its shell's grey). An Outfit only changes how the beaver looks, never what it can do. */
 export interface Outfit { id: OutfitId; name: string; price: number; shirt: RGB; hat: RGB; headwear: Headwear }
 
 /** The look every beaver has before it buys anything: free, always owned. Its colours are the beaver's own
@@ -34,6 +34,7 @@ export const OUTFITS: readonly Outfit[] = [
   { id: "sunset", name: "Sunset", price: 25, shirt: [1, 0.42, 0.12], hat: [0.5, 0.1, 0.06], headwear: "felt" },
   { id: "fish", name: "Fish", price: 40, shirt: [0.08, 0.42, 0.4], hat: [0.3, 0.33, 0.22], headwear: "fish" }, // pond-water teal, a roach's olive-silver
   { id: "disco", name: "Disco", price: 50, shirt: [0.85, 0.2, 0.75], hat: [0.95, 0.68, 0.12], headwear: "felt" },
+  { id: "raccoon", name: "Raccoon", price: 60, shirt: [0.3, 0.26, 0.22], hat: [0.34, 0.32, 0.29], headwear: "raccoon" }, // warm grey shirt, a lighter raccoon-grey hood
   { id: "shark", name: "Shark", price: 75, shirt: [0.2, 0.25, 0.3], hat: [0.3, 0.34, 0.38], headwear: "hood" }, // slate shirt, grey hood
 ];
 export const outfit = (id: OutfitId) => OUTFITS.find((o) => o.id === id)!;
