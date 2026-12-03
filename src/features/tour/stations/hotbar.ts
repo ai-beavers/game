@@ -2,16 +2,16 @@
 // back, each with the reach over the shoulder. With the pinecone in the paw, E at a stick puts it back first and picks
 // the stick up; 2 with the stick in hand puts the stick down first.
 import { POST_GOODS as GOODS, type Ledger } from "../../trade/ledger.ts";
-import { FRONT, standAt } from "../../trade/place.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 import { isEnabled } from "../../../physics.ts";
+import { toSpot } from "./post.ts";
 
 /** What the trade feature puts on window for tools (src/features/trade/index.ts); only the part the tour needs. */
 interface TradeDebug { state: Ledger; held: string | undefined }
 
 export const hotbar = (kit: Kit): Station[] => {
-  const { player, expect, until, tap, after, hudText, needBuild, fetchStick, reach, walkTo, key } = kit;
+  const { player, expect, until, tap, after, hudText, needBuild, fetchStick, key } = kit;
   /** Presses a slot's key; resolves once the reach is over, with the good in the paw then and how far the paw went. */
   const select = async (n: number, wanted: string | undefined, why: string) => {
     let most = 0;
@@ -25,11 +25,10 @@ export const hotbar = (kit: Kit): Station[] => {
   return [
     ["Hold a good", async () => {
       needBuild();
-      const good = "pinecone", spot = GOODS.findIndex((g) => g.id === good), stand = standAt(spot);
+      const good = "pinecone", spot = GOODS.findIndex((g) => g.id === good);
       // A pinecone bought as a player buys it: a stick carried to its spot, E.
       await fetchStick();
-      await walkTo(stand.x + FRONT.x * 1.4, stand.z + FRONT.z * 1.4, { near: 0.4, hop: true, limit: 60 });
-      await reach("trade", () => stand);
+      await toSpot(kit, spot);
       const traded = after("goodTraded");
       await tap("act");
       await until(traded, 6, "paid a stick at the pinecone's spot, no pinecone went into the backpack");
