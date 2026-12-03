@@ -358,8 +358,7 @@ export const loadBeaver: LoadBeaver = async (scene) => {
   const copy = (l: Look): Look => ({ shirt: [...l.shirt], hat: [...l.hat], headwear: l.headwear ?? "felt" });
   let look = copy(DEFAULT_LOOK), headwear = true;
   // The headwear switch (beaver.hat) and the look together: exactly one of the felt hat, the hood, the fish hat and
-  // the raccoon hood;
-  // none with it off.
+  // the raccoon hood; none with it off.
   const wearHeadwear = () => {
     hat.setEnabled(headwear && look.headwear === "felt");
     hood.setEnabled(headwear && look.headwear === "hood");
