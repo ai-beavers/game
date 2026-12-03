@@ -101,8 +101,8 @@ test("the player card: the level, the Class on the badge when there is one, and 
   expect(cardOf({ ...s, earned: 101, class: "swimmer" })).toEqual({ badge: "LV 4 · Swimmer", xp: "11 / 50 XP" });
 });
 
-test("the catalogue: the default for free and five Outfits for 10, 25, 40, 50 and 75, the Shark last and dearest", () => {
-  expect(OUTFITS.map((o) => o.price)).toEqual([0, 10, 25, 40, 50, 75]);
+test("the catalogue: the default for free and six Outfits for 10, 25, 40, 50, 60 and 75, the Shark last and dearest", () => {
+  expect(OUTFITS.map((o) => o.price)).toEqual([0, 10, 25, 40, 50, 60, 75]);
   expect(OUTFITS.at(-1)!.name).toBe("Shark");
   expect(price(DEFAULT)).toBe(0);
 });
@@ -197,9 +197,10 @@ test("a saved game that owns and wears the Shark loads with it owned and worn", 
   expect(load('{"experience":2,"earned":77,"owned":["shark"],"wearing":"shark"}')).toEqual({ experience: 2, earned: 77, owned: ["classic", "shark"], wearing: "shark", class: NO_CLASS });
 });
 
-test("only the Shark wears the hood and only Fish the fish hat; every other Outfit wears the felt hat", () => {
+test("only the Shark wears the hood, only Fish the fish hat and only Raccoon the raccoon hood; every other Outfit wears the felt hat", () => {
   expect(OUTFITS.filter((o) => o.headwear === "hood").map((o) => o.id)).toEqual(["shark"]);
   expect(OUTFITS.filter((o) => o.headwear === "fish").map((o) => o.id)).toEqual(["fish"]);
+  expect(OUTFITS.filter((o) => o.headwear === "raccoon").map((o) => o.id)).toEqual(["raccoon"]);
   expect(OUTFITS.filter((o) => o.headwear === "felt").map((o) => o.id)).toEqual(["classic", "moss", "sunset", "disco"]);
 });
 
@@ -235,4 +236,49 @@ test("Fish is taken off and worn again for free, the class kept", () => {
 
 test("a saved game that owns and wears Fish loads with it owned and worn", () => {
   expect(load('{"experience":2,"earned":42,"owned":["fish"],"wearing":"fish"}')).toEqual({ experience: 2, earned: 42, owned: ["classic", "fish"], wearing: "fish", class: NO_CLASS });
+});
+
+// ---- Raccoon -------------------------------------------------------------------------------------------------------
+
+test("Raccoon is on the Shop's list for 60 Experience, between Disco and the Shark", () => {
+  const names = OUTFITS.map((o) => o.name);
+  expect(price("raccoon")).toBe(60);
+  expect(names.indexOf("Raccoon")).toBe(names.indexOf("Disco") + 1);
+  expect(names.indexOf("Shark")).toBe(names.indexOf("Raccoon") + 1);
+});
+
+test("Raccoon cannot be bought with 59 Experience", () => {
+  const s = load(null);
+  earn(s, 59);
+  expect(buy(s, "raccoon")).toBe(false);
+  expect(s).toEqual({ experience: 59, earned: 59, owned: ["classic"], wearing: "classic", class: NO_CLASS });
+});
+
+test("with 60 Experience Raccoon is bought and worn at once, the level unchanged", () => {
+  const s = load(null);
+  earn(s, 60);
+  const level = levelOf(s.earned);
+  expect(buy(s, "raccoon")).toBe(true);
+  expect(s).toEqual({ experience: 0, earned: 60, owned: ["classic", "raccoon"], wearing: "raccoon", class: NO_CLASS });
+  expect(levelOf(s.earned)).toEqual(level);
+  expect(buy(s, "raccoon")).toBe(false); // owned: never paid for twice
+});
+
+test("Raccoon is taken off and worn again for free, the class kept", () => {
+  const s = load(null);
+  earn(s, 65);
+  choose(s, "swimmer");
+  buy(s, "raccoon");
+  expect(wear(s, "classic")).toBe(true);
+  expect(wear(s, "raccoon")).toBe(true);
+  expect(s).toEqual({ experience: 5, earned: 65, owned: ["classic", "raccoon"], wearing: "raccoon", class: "swimmer" });
+  expect(classEffect(s)).toEqual({ biteTime: 0.6, swimSpeed: 0.75 });
+});
+
+test("a saved game that owns and wears Raccoon loads with it owned and worn", () => {
+  expect(load('{"experience":2,"earned":62,"owned":["raccoon"],"wearing":"raccoon"}')).toEqual({ experience: 2, earned: 62, owned: ["classic", "raccoon"], wearing: "raccoon", class: NO_CLASS });
+});
+
+test("an older saved game with the Shark and Fish keeps them and its Experience; Raccoon is not owned", () => {
+  expect(load('{"experience":9,"earned":200,"owned":["shark","fish"],"wearing":"fish"}')).toEqual({ experience: 9, earned: 200, owned: ["classic", "fish", "shark"], wearing: "fish", class: NO_CLASS });
 });
