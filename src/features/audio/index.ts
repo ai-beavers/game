@@ -108,6 +108,8 @@ export const create: CreateFeature = (game) => {
   events.on("leaveWater", ({ place }) => play("shake", place, 1, "sfx", 0.2));
   // A tail slap, this beaver's or another player's (src/features/net/remote.ts emits theirs).
   events.on("tailSlap", ({ place, water }) => play(water ? "slap" : "thump", place));
+  // The Cyclops breaking the water as it rises and sinks (src/features/cyclops): a big splash, then the water falling back.
+  for (const name of ["cyclopsRise", "cyclopsSink"] as const) events.on(name, ({ place }) => { play("splash", place, 1); play("splash", place, 0.6, "sfx", 0.35); });
   events.on("pickup", ({ place }) => play("pickup", place));
   events.on("drop", ({ place }) => play("drop", place));
 

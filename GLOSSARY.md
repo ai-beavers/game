@@ -198,6 +198,10 @@ _Avoid_: shroom, fungus, food, item
 Three laps in the canoe round the ring of buoys on the pond, against the clock. The clock starts when the canoe crosses the start line and stops when it crosses it after the third lap; each buoy must be passed in order. Getting out of the canoe abandons the race. The player's best time is kept for the visit. Each player races alone, and no one else sees their race.
 _Avoid_: kart race, time trial, grand prix, track, circuit
 
+**Cyclops**:
+A giant one-eyed creature, mossy and hung with pondweed, that lies hidden in the pond's basin. Once a day, the first time the player's canoe passes over the basin, it rises until its head and shoulders tower over the water, watches the canoe with its one eye, blinks and sinks back. It never harms the beaver or the canoe, and it stays down during a race. Each player has their own, and no one else sees it.
+_Avoid_: monster, giant, boss, enemy, Animal (it does not flee a tail slap)
+
 **Buoy**:
 One of the floats in a ring round the middle of the pond that mark the race's way, riding on the water as the pond rises. Two of them, off the canoe's bank, make the start line. Everyone sees the same buoys.
 _Avoid_: checkpoint, marker, gate, waypoint

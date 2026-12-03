@@ -97,11 +97,20 @@ export const SHELF = 0.84;
 /** rad: the steepest the shore rises anywhere round the pond (world.test.ts holds it to that). */
 export const SHORE_SLOPE = 30 * Math.PI / 180;
 const basinAlong = new Vector2(1, -0.25).normalize(); // roughly along the south bank
-export function basinHeight(x: number, z: number) {
+/** How far out a point lies in the deep basin's own shape: under 0.5 on its floor, 1.05 where its sides meet the
+ *  pond's bowl. basinHeight cuts the basin by it. */
+export function basinReach(x: number, z: number) {
   const dx = x - BASIN.x, dz = z - BASIN.z;
   const a = (dx * basinAlong.x + dz * basinAlong.y) / BASIN.along, b = (-dx * basinAlong.y + dz * basinAlong.x) / BASIN.across;
   // across > 0 is towards the middle (north): there the side rises gently, towards the bank it drops off steeply
-  const e = Math.hypot(a, b > 0 ? b * 0.6 : b * 1.15) * (1 + 0.12 * noise(x * 1.3 + 21, z * 1.3 - 4));
+  return Math.hypot(a, b > 0 ? b * 0.6 : b * 1.15) * (1 + 0.12 * noise(x * 1.3 + 21, z * 1.3 - 4));
+}
+/** basinReach within which a point lies over the deep basin: its floor and the steep part of its sides. */
+export const OVER_BASIN = 0.8;
+/** Whether a point lies over the deep basin, by the same shape the basin is cut by (and inside the shelf it is cut in). */
+export const overBasin = (x: number, z: number) => basinReach(x, z) < OVER_BASIN && pondRatio(x, z) < SHELF;
+export function basinHeight(x: number, z: number) {
+  const e = basinReach(x, z);
   const floor = WATER_LEVEL - BASIN.depth + 0.25 * fbm(x * 0.9 - 13, z * 0.9 + 6, 2) + 0.12 * smoothstep(0.1, 0.5, e);
   return mix(floor, WATER_LEVEL, smoothstep(0.5, 1.05, e));
 }
