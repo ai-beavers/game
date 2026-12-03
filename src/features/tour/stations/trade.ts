@@ -6,7 +6,7 @@
 import { SLOTS } from "../../build/rules.ts";
 import { shelf } from "../../trade/hold.ts";
 import { POST_GOODS as GOODS, type Ledger } from "../../trade/ledger.ts";
-import { FRONT, standAt } from "../../trade/place.ts";
+import { FACING, FRONT, standAt } from "../../trade/place.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 import { visit } from "../visitor.ts";
@@ -112,7 +112,7 @@ export const trading = (kit: Kit): Station[] => {
       const visitor = await visit("Visitor");
       try {
         const at = { x: stand.x + FRONT.x * IN_THE_WAY, z: stand.z + FRONT.z * IN_THE_WAY };
-        visitor.stand({ ...at, y: world.heightAt(at.x, at.z) }, Math.atan2(-FRONT.x, -FRONT.z));
+        visitor.stand({ ...at, y: world.heightAt(at.x, at.z) }, FACING);
         await until(() => { const d = net.drawn(visitor.id); return !!d && Math.hypot(d.x - at.x, d.z - at.z) < 0.1; }, 5, `the visitor (id ${visitor.id}) never stood in front of the pinecone's spot`);
         await toPinecone();
         const text = "Trade for pinecone, 0/1";
