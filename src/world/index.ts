@@ -20,6 +20,7 @@ import { daylight } from "../light.ts";
 import { buildGrass } from "./grass.ts";
 import { FLOOR } from "../features/dance-floor/place.ts";
 import { placeAll, SPAWN, type Spot } from "./place.ts";
+import { placement, TREE_SINK } from "./placement.ts";
 import { bushes, standInProps } from "./props.ts";
 import { instance, vertices, bounds, meshes } from "./models.ts";
 import { buildTerrain, groundAt, heightAt, POND, RIM, SITE } from "./terrain.ts";
@@ -28,10 +29,6 @@ import { buildWater } from "./water.ts";
 export { heightAt, standInProps };
 
 const UP = new Vector3(0, 1, 0);
-
-const placement = (s: Spot, sink: number) => Matrix.Compose(
-  Vector3.One().scale(s.scale), Quaternion.RotationAxis(UP, s.turn),
-  new Vector3(s.x, heightAt(s.x, s.z) - sink * s.scale, s.z));
 
 function scatter(templates: TransformNode[], spots: Spot[], sink: number) {
   const roots = spots.map(s => {
@@ -106,14 +103,14 @@ export const createWorld: CreateWorld = async (stage: Stage, given?: Props) => {
   const fixed = (shape: PhysicsShape) => physics.fixed(shape, undefined, 0.9);
 
   // Trees: drawn instanced; a trunk cylinder each, as thick as the template's trunk at knee height.
-  const hideTree = scatter(props.tree, layout.tree, 0.12);
+  const hideTree = scatter(props.tree, layout.tree, TREE_SINK);
   const backdrop = [scatterBackdrop(props.tree, layout.farTree, 0.2)];
   const trees: WorldTree[] = layout.tree.map((s, k) => {
     const knee = vertices(pick(props.tree, s)).filter((p) => p.y > 0.6 && p.y < 1.4);
     const radius = Math.max(0.12, Math.min(0.5, ...knee.map((p) => Math.hypot(p.x, p.z)))) * s.scale; // the trunk, not low branches
     let trunk: PhysicsBody | undefined = fixed(cylinder(scene, 1.5, radius, { x: s.x, y: heightAt(s.x, s.z) + 1.3, z: s.z }));
     return {
-      place: new Vector3(s.x, heightAt(s.x, s.z), s.z), radius, model: pick(props.tree, s), matrix: placement(s, 0.12),
+      place: new Vector3(s.x, heightAt(s.x, s.z), s.z), radius, model: pick(props.tree, s), matrix: placement(s, TREE_SINK),
       hide: () => hideTree(k),
       clear: () => { if (trunk) physics.remove(trunk); trunk = undefined; },
     };
