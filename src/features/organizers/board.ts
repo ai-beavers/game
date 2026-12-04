@@ -162,12 +162,12 @@ export function createBoard(stage: Stage, world: World) {
   stage.physics.fixed(box(scene, WIDTH / 2 + 0.05, (LIFT + HEIGHT) / 2, DEPTH / 2, { x: BOARD.x, y: ground + (LIFT + HEIGHT) / 2, z: BOARD.z },
     node.absoluteRotationQuaternion.clone()), undefined, 0.9);
 
-  // The logo and the face's font (the HUD's Nunito: round, like a felt marker's hand), before it is drawn; without them it is drawn in the fallback.
+  // The logo and the face's font (the HUD's: round, like a felt marker's hand), before it is drawn; without them it is drawn in the fallback.
   const logo = new Image();
   logo.src = logoPng;
   const ready = Promise.all([
     logo.decode().then(() => logo, () => undefined),
-    document.fonts.load(`800 80px Nunito`).catch(() => undefined),
+    document.fonts.load(`800 80px ${FONT}`).catch(() => undefined),
   ]);
 
   return {

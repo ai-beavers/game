@@ -15,8 +15,8 @@ export interface Organizer {
   link: string;
 }
 
-/** Characters a lodge, a name and a link may have and still be written at full size on one line of a column
- *  (board.ts sizes the columns for these). */
+/** Characters a lodge, a name and a link may have, so that each fits on one line of its column (list.test.ts holds
+ *  the list to these; board.ts writes every row a little smaller where its widest row would not fit its column). */
 export const LODGE_CHARS = 16, NAME_CHARS = 12, LINK_CHARS = 44;
 
 export const ORGANIZERS: readonly Organizer[] = [
