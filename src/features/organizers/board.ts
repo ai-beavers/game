@@ -2,8 +2,9 @@
 // thin grey frame round its white face and a marker tray under it. The face is a dynamic texture drawn as real text in
 // dark-blue marker: the AI Beavers logo (its name) at the top, then the list (list.ts) in columns, grouped by lodge
 // (layout.ts): the lodge as a small heading, then one row per person, the name in dark marker blue and the link smaller
-// beside it. Lit by the scene like the Top-ten board (src/features/top-ten/board.ts); a collider over its width keeps
-// the beaver out of it. Drawn once, when the logo and the face's font are there: nothing on it changes during play.
+// beside it. Lit by the scene like the Top-ten board (src/features/top-ten/board.ts). Its face hangs over every
+// beaver's head: only its two posts are solid, each a thin round collider, and whatever walks goes under the face.
+// Drawn once, when the logo and the face's font are there: nothing on it changes during play.
 //
 //   const board = createBoard(stage, world)    board.show(entries).then(drawn) · board.light(dark) each picture
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture.js";
@@ -14,14 +15,14 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import logoPng from "../../../assets/logo.png" with { type: "file" };
 import type { World } from "../../contracts.ts";
 import type { Stage } from "../../engine.ts";
-import { box } from "../../physics.ts";
+import { cylinder } from "../../physics.ts";
 import { material } from "../../world/models.ts";
 import { FONT } from "../hud/style.ts";
 import { faceLight } from "../shop/calendar.ts";
 import { NIGHT_DULL } from "../top-ten/board.ts";
 import { columns, lines } from "./layout.ts";
 import type { Organizer } from "./list.ts";
-import { ALONG, BOARD, DEPTH } from "./place.ts";
+import { BOARD, DEPTH, POST_AT, POST_R, posts as postsAt } from "./place.ts";
 
 const { width: WIDTH, height: HEIGHT, lift: LIFT } = BOARD;
 const PX = 4096, PY = Math.round(PX * HEIGHT / WIDTH); // texture, the board's proportions
@@ -115,14 +116,16 @@ export function createBoard(stage: Stage, world: World) {
   node.computeWorldMatrix(true);
 
   // Each post down to its own ground (it rises a little along the board), a little into it.
-  const posts: Mesh[] = [];
-  for (const side of [-1, 1]) {
-    const across = side * (WIDTH / 2 - 0.35), x = BOARD.x + ALONG.x * across, z = BOARD.z + ALONG.z * across;
-    const foot = world.heightAt(x, z) - ground - 0.1, top = LIFT + HEIGHT + 0.12;
-    const post = MeshBuilder.CreateCylinder("organizers-post", { height: top - foot, diameter: 0.14, tessellation: 8 }, scene);
-    post.position.set(across, (top + foot) / 2, -0.09);
+  const posts: Mesh[] = [], top = LIFT + HEIGHT + 0.12;
+  postsAt().forEach(({ x, z }, i) => {
+    const foot = world.heightAt(x, z) - ground - 0.1;
+    const post = MeshBuilder.CreateCylinder("organizers-post", { height: top - foot, diameter: 2 * POST_R, tessellation: 8 }, scene);
+    post.position.set((i ? 1 : -1) * POST_AT, (top + foot) / 2, -DEPTH / 2);
     posts.push(post);
-  }
+    // Solid from its own ground to the top of the board: all of it that stops anything.
+    const base = ground + foot;
+    stage.physics.fixed(cylinder(scene, (ground + top - base) / 2, POST_R, { x, y: (base + ground + top) / 2, z }), undefined, 0.9);
+  });
   const wood = Mesh.MergeMeshes(posts, true)!;
   wood.name = "organizers-posts"; wood.material = material(scene, "organizers-posts", 0x6b4a2e); wood.parent = node;
   // The thin grey frame round the face, and the tray under it with a marker lying in it.
@@ -157,10 +160,6 @@ export function createBoard(stage: Stage, world: World) {
   face.rotation.y = Math.PI; // its face to local +z (the texture is drawn mirrored for this)
   face.isPickable = false; face.receiveShadows = true;
   for (const m of [wood, frame, marker, face]) m.freezeWorldMatrix();
-
-  // Solid from the ground to over the beaver's head, the whole width of the board.
-  stage.physics.fixed(box(scene, WIDTH / 2 + 0.05, (LIFT + HEIGHT) / 2, DEPTH / 2, { x: BOARD.x, y: ground + (LIFT + HEIGHT) / 2, z: BOARD.z },
-    node.absoluteRotationQuaternion.clone()), undefined, 0.9);
 
   // The logo and the face's font (the HUD's: round, like a felt marker's hand), before it is drawn; without them it is drawn in the fallback.
   const logo = new Image();
