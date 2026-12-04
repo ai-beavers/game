@@ -1,8 +1,9 @@
 // The Organizers board as the world shows it: a whiteboard on two wooden posts by the path near the spawn (place.ts), a
 // thin grey frame round its white face and a marker tray under it. The face is a dynamic texture drawn as real text in
 // dark-blue marker: the AI Beavers logo (its name) at the top, then the list (list.ts) in columns, grouped by lodge
-// (layout.ts): the lodge as a small heading, then one row per person, the name in dark marker blue and the link smaller
-// beside it. Lit by the scene like the Top-ten board (src/features/top-ten/board.ts). Its face hangs over every
+// (layout.ts): the lodge as a heading, then its names in dark marker blue side by side under it, a faded dot between
+// two, as large as the face allows. The list's links are not drawn: too small to read from the path. Lit by the scene
+// like the Top-ten board (src/features/top-ten/board.ts). Its face hangs over every
 // beaver's head: only its two posts are solid, each a thin round collider, and whatever walks goes under the face.
 // Drawn once, when the logo and the face's font are there: nothing on it changes during play.
 //
@@ -20,20 +21,20 @@ import { material } from "../../world/models.ts";
 import { FONT } from "../hud/style.ts";
 import { faceLight } from "../shop/calendar.ts";
 import { NIGHT_DULL } from "../top-ten/board.ts";
-import { columns, lines } from "./layout.ts";
+import { fit } from "./layout.ts";
 import type { Organizer } from "./list.ts";
 import { BOARD, DEPTH, POST_AT, POST_R, posts as postsAt } from "./place.ts";
 
 const { width: WIDTH, height: HEIGHT, lift: LIFT } = BOARD;
 const PX = 4096, PY = Math.round(PX * HEIGHT / WIDTH); // texture, the board's proportions
 export const TITLE = "AI BEAVERS", SUBTITLE = "organizers";
-/** Columns of lodges on the face: with the list's longest lines they fill its width as its height. */
+/** Columns of lodges on the face. */
 export const COLUMNS = 4;
 /** The marker's dark blue: the writing, and the marker lying in the tray. */
 const MARKER_HEX = 0x1f3a8a, MARKER = `#${MARKER_HEX.toString(16).padStart(6, "0")}`;
 const FADED = "#4a5f9e", BOARD_WHITE = "#f6f8f9";
-/** The link's size, of the name's. */
-const LINK = 0.68;
+/** What the face shows of an entry: its lodge and name (the list's link is not drawn). */
+export interface Shown { lodge: string; name: string }
 
 /** A little tilt and shift per line, the same every time, as a hand writes. */
 const hand = (i: number) => ({ tilt: Math.sin(i * 2.7 + 1) * 0.006, dx: Math.sin(i * 4.1) * 4 });
@@ -69,37 +70,35 @@ function draw(texture: DynamicTexture, entries: readonly Organizer[], logo: HTML
   }
   g.strokeStyle = MARKER; g.lineWidth = 8; g.lineCap = "round";
   g.beginPath(); g.moveTo(pad + 60, head - 26); g.quadraticCurveTo(PX / 2, head - 14, PX - pad - 60, head - 30); g.stroke();
-  // The lodges in columns: each lodge a heading (a little shorter than a row), then a row per person, the name and,
-  // smaller, the link beside it.
-  const cols = columns(entries, COLUMNS), tallest = Math.max(1, ...cols.map(lines));
-  const columnWidth = (PX - 2 * pad) / COLUMNS, row = Math.min(90, (PY - head - 30) / tallest), inner = columnWidth - 56;
-  let size = Math.round(row * 0.74); // the name's px; smaller where the widest row would not fit its column
-  const widest = (px: number) => Math.max(0, ...entries.map((e) => {
-    g.font = `800 ${px}px ${FONT}`; const n = g.measureText(e.name).width;
-    g.font = `700 ${Math.round(px * LINK)}px ${FONT}`; return n + px * 0.45 + g.measureText(e.link).width;
-  }));
-  while (size > 12 && widest(size) > inner) size--;
-  const drawn: Organizer[] = [];
+  // The lodges in columns: each lodge a heading, then its names side by side in rows, as large as the face allows.
+  const columnWidth = (PX - 2 * pad) / COLUMNS, inner = columnWidth - 56 - 26; // the names' indent and hand's shift
+  const width = (weight: number) => (text: string, px: number) => { g.font = `${weight} ${px}px ${FONT}`; return g.measureText(text).width; };
+  const laid = fit(entries, { columns: COLUMNS, width: COLUMNS * inner, height: PY - head - 30 }, width(800), width(900));
+  const { size, row, gap, heading } = laid;
+  const drawn: Shown[] = [];
   let line = 0;
-  cols.forEach((col, c) => {
+  laid.columns.forEach((col, c) => {
     const left = pad + columnWidth * c + 28;
-    let at = head + 8 + row / 2;
-    for (const { lodge, people } of col) {
-      g.textAlign = "left"; g.fillStyle = FADED; g.font = `900 ${Math.round(row * 0.6)}px ${FONT}`;
+    let top = head + 8;
+    for (const { lodge, rows } of col) {
+      const at = top + heading.line / 2;
+      g.textAlign = "left"; g.fillStyle = FADED; g.font = `900 ${heading.size}px ${FONT}`;
       g.fillText(lodge, left, at);
-      g.strokeStyle = FADED; g.lineWidth = 4;
+      g.strokeStyle = FADED; g.lineWidth = 5;
       const w = g.measureText(lodge).width;
-      g.beginPath(); g.moveTo(left, at + row * 0.34); g.lineTo(left + w, at + row * 0.36); g.stroke();
-      at += row;
-      for (const e of people) {
-        const { tilt, dx } = hand(line++);
-        g.save(); g.translate(left + 22 + dx, at); g.rotate(tilt);
-        g.fillStyle = MARKER; g.font = `800 ${size}px ${FONT}`; g.fillText(e.name, 0, 0);
-        const n = g.measureText(e.name).width;
-        g.fillStyle = FADED; g.font = `700 ${Math.round(size * LINK)}px ${FONT}`; g.fillText(e.link, n + size * 0.45, size * 0.06);
-        g.restore();
-        drawn.push(e);
-        at += row;
+      g.beginPath(); g.moveTo(left, at + heading.size * 0.55); g.lineTo(left + w, at + heading.size * 0.58); g.stroke();
+      top += heading.line;
+      for (const people of rows) {
+        let x = left + 22;
+        g.fillStyle = MARKER; g.font = `800 ${size}px ${FONT}`;
+        for (const e of people) {
+          const { tilt, dx } = hand(line++);
+          if (x > left + 22) { g.fillStyle = FADED; g.textAlign = "center"; g.fillText("·", x - gap / 2, top + row / 2); g.textAlign = "left"; g.fillStyle = MARKER; }
+          g.save(); g.translate(x + dx, top + row / 2); g.rotate(tilt); g.fillText(e.name, 0, 0); g.restore();
+          x += g.measureText(e.name).width + gap; // a dot between two names, so that two read as two people
+          drawn.push({ lodge: e.lodge, name: e.name });
+        }
+        top += row;
       }
     }
   });
@@ -167,6 +166,7 @@ export function createBoard(stage: Stage, world: World) {
   const ready = Promise.all([
     logo.decode().then(() => logo, () => undefined),
     document.fonts.load(`800 80px ${FONT}`).catch(() => undefined),
+    document.fonts.load(`900 80px ${FONT}`).catch(() => undefined),
   ]);
 
   return {

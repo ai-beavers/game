@@ -1,21 +1,22 @@
 // The Organizers board (a viewer's wish): a whiteboard on two posts by the path near the spawn that names the people
-// who run AI Beavers, grouped by lodge, each with their link written beside the name (board.ts, layout.ts, place.ts).
+// who run AI Beavers, grouped by lodge, their names written large (board.ts, layout.ts, place.ts). The list keeps everyone's link; the
+// board does not draw it.
 // Who is on it is the list in list.ts, as the Beavership page of the AI Beavers website names them. Everyone's page draws the same board from
 // that list; nothing goes over the network or into the saved game, and nothing on it changes during play.
 //
 //   import { create as organizers } from "./features/organizers/index.ts";
 //
-// Debug, for bun shot --eval (window.organizers): organizers.entries (what the board drew, empty until drawn)
+// Debug, for bun shot --eval (window.organizers): organizers.entries (what the board drew, lodge and name, empty until drawn)
 // · organizers.drawn · organizers.place (where it stands) · organizers.at() stands in front of it, facing it.
 import type { CreateFeature } from "../../game.ts";
-import { createBoard } from "./board.ts";
-import { ORGANIZERS, type Organizer } from "./list.ts";
+import { createBoard, type Shown } from "./board.ts";
+import { ORGANIZERS } from "./list.ts";
 import { BOARD, FRONT, READ_AT, READ_PITCH } from "./place.ts";
 
 export const create: CreateFeature = (game) => {
   const { stage, world, player } = game;
   const board = createBoard(stage, world);
-  let entries: readonly Organizer[] = [], drawn = false;
+  let entries: readonly Shown[] = [], drawn = false;
   board.show(ORGANIZERS).then((shown) => { entries = shown.map((e) => ({ ...e })); drawn = true; });
 
   Object.assign(window, {
