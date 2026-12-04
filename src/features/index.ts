@@ -34,6 +34,7 @@ import { create as workbench } from "./workbench/index.ts";
 import { create as lightbulb } from "./lightbulb/index.ts";
 import { create as danceFloor } from "./dance-floor/index.ts";
 import { create as topTen } from "./top-ten/index.ts";
+import { create as organizers } from "./organizers/index.ts";
 import { create as trampoline } from "./trampoline/index.ts";
 
-export const FEATURES: CreateFeature[] = [controls, sky, danceFloor, lantern, stare, post, build, trade, bakery, workbench, lightbulb, shop, topTen, canoe, hoverboard, plane, race, cyclops, flag, trampoline, droppings, mrsBeaver, mushrooms, oldBeaver, fx, life, riverKit, net, audio, hud, stamina, clearView, debug, tour];
+export const FEATURES: CreateFeature[] = [controls, sky, danceFloor, lantern, stare, post, build, trade, bakery, workbench, lightbulb, shop, topTen, organizers, canoe, hoverboard, plane, race, cyclops, flag, trampoline, droppings, mrsBeaver, mushrooms, oldBeaver, fx, life, riverKit, net, audio, hud, stamina, clearView, debug, tour];

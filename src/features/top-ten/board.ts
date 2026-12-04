@@ -22,7 +22,8 @@ const { width: WIDTH, height: HEIGHT, lift: LIFT } = BOARD;
 const PX = 1024, PY = Math.round(PX * HEIGHT / WIDTH); // texture, the board's proportions
 const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 export const TITLE = "TOP TEN BEAVERS", NOBODY = "Nobody has built a stick in yet.";
-const NIGHT_DULL = 0.55; // how much less light the face takes at full dark
+/** How much less light the face takes at full dark (the Organizers board's too). */
+export const NIGHT_DULL = 0.55;
 const INK = "#3b2a1a", PAPER = "#f7f0e0", MEDALS = ["#b8860b", "#7d7d86", "#a0522d"]; // gold, silver, bronze places
 
 /** The text, cut with an ellipsis where it is wider than `width`. */
