@@ -93,3 +93,31 @@ test("long pictures still show the paw at the backpack in the one where the good
     expect(swapped).toBe(1);
   }
 });
+
+test("1 pressed in the last frame of the reach that brought the pinecone out, the paw already drawn at rest: the pinecone still goes back with a whole reach (issue 199)", () => {
+  // Frames of 1/120 s (a 120 Hz screen): the reach's last frame comes a hair before its end, where the paw's way to the
+  // backpack rounds to 0, and the station (as a player) sees the paw at rest and presses 1 there.
+  const h = newHold(), dt = 1 / 120;
+  h.want = "pinecone";
+  let pressed = false, most = 0;
+  for (let t = 0; t < 4; t += dt) {
+    stepHold(h, dt, false);
+    if (pressed) most = Math.max(most, h.reach);
+    else if (h.held === "pinecone" && h.reach === 0) { h.want = undefined; pressed = true; }
+    if (pressed && h.held === undefined) break;
+  }
+  expect(pressed).toBe(true);
+  expect(h.held).toBeUndefined();
+  expect(most).toBeGreaterThan(0.95); // the paw went up to the backpack before the pinecone left it
+});
+
+test("a slot chosen while the paw comes back down: it comes down with what it took out, then reaches again for the new one", () => {
+  const h = newHold();
+  h.want = "pinecone";
+  play(h, RISE + 0.2); // past the backpack: the pinecone in the paw, on its way down
+  h.want = "shell";
+  for (let t = 0; t < 0.5; t += dt) { stepHold(h, dt, false); if (h.at === undefined) break; }
+  expect(h.held).toBe("pinecone");
+  expect(play(h, 2)).toBeGreaterThan(0.95);
+  expect(h.held).toBe("shell");
+});
