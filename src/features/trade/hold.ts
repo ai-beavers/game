@@ -54,7 +54,9 @@ export function stepHold(h: Hold, dt: number, busy: boolean): void {
     h.reach = 1;
     return;
   }
-  if (t >= RISE + HOLD + FALL) { h.held = h.want; h.at = undefined; h.reach = 0; return; }
+  // Back down with what it took out at the backpack. A slot chosen on the way down (also in the last frame, where the
+  // paw's way already rounds to 0 and it looks at rest) is the next reach's: never into the paw without one (issue 199).
+  if (t >= RISE + HOLD + FALL) { h.at = undefined; h.reach = 0; return; }
   h.reach = reachAt(t);
 }
 
