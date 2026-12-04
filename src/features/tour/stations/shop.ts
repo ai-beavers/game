@@ -327,15 +327,21 @@ export const shopping = (kit: Kit): Station[] => {
         await leave(shop);
         const b = needBuild(), unbitten = () => standingTrees(b).find((i) => (standing(b.state.trees[i])?.bites ?? 0) === 0);
         const first = unbitten() ?? skip("no unbitten tree left");
-        // The bites of each tree: another beaver may fell this one first, and this beaver the next unbitten one.
-        const bitten = new Map<number, number[]>(), gnawed = clock();
-        const off = game.events.on("gnaw", (e) => { bitten.set(e.tree, [...bitten.get(e.tree) ?? [], gnawed.t]); });
+        // The bites of each tree: another beaver may fell this one first, and this beaver the next unbitten one. All of
+        // them counted; only this beaver's own timed: another beaver in the shared world (a bot, the stream's copy of
+        // this page) may bite the same tree, before this one gets there or beside it, at its own pace.
+        const bitten = new Map<number, number[]>(), own = new Map<number, number[]>(), gnawed = clock();
+        const offAll = game.events.on("gnaw", (e) => { bitten.set(e.tree, [...bitten.get(e.tree) ?? [], gnawed.t]); });
+        const offOwn = game.events.on("buildChange", ({ change: c, remote }) => { if (!remote && c.type === "bite") own.set(c.tree, [...own.get(c.tree) ?? [], gnawed.t]); });
+        const off = () => { offAll(); offOwn(); };
         let tree: number;
         try { tree = await fell(first, unbitten); } finally { off(); gnawed.on = false; }
         const bites = bitten.get(tree) ?? [];
         const need = bitesToFell(measure(world.trees![tree]!).radius);
         expect(bites.length === need, `tree ${tree} fell after ${bites.length} bites, it takes ${need} as without a class`);
-        const gnawer = beaverClass("gnawer")!.biteTime, each = (bites.at(-1)! - bites[0]!) / (bites.length - 1);
+        const mine = own.get(tree) ?? [];
+        expect(mine.length >= 2, `tree ${tree} fell after ${need} bites, only ${mine.length} of them this beaver's: no pace to time`);
+        const gnawer = beaverClass("gnawer")!.biteTime, each = (mine.at(-1)! - mine[0]!) / (mine.length - 1);
         expect(Math.abs(each - gnawer) < 0.06, `a Gnawer bites every ${each.toFixed(2)} s, not about ${gnawer} (no class: ${BITE_TIME})`);
         // And into wood, as a player would use it: left lying, it lies for good where it fell (from the shop's side, across
         // the foot of a neighbour), and the dam work's beaver cannot get to that one.
