@@ -1,6 +1,7 @@
 // The people on the Organizers board: the people who run AI Beavers, each with their lodge (the city they run), their
-// name and their link, kept for a later change and not drawn (the address as text, without https:// and www.; text only, never a click). Changing who is on
-// the board is a change to this list alone; the drawing reads it (board.ts, layout.ts).
+// name and their link, kept for a later change and not drawn (the address as text, without https:// and www.; text
+// only, never a click). Changing who is on the board is a change to this list alone; the drawing reads it (board.ts,
+// layout.ts).
 //
 // Taken from the Beavership page of the AI Beavers website (https://ai-beavers.com/beavership) as read on 2026-12-04,
 // in the page's order, and confirmed by the maintainer that day. Only a maintainer adds, changes or removes an entry:
@@ -16,7 +17,7 @@ export interface Organizer {
 }
 
 /** Characters a lodge and a name may have, so that each fits on one line of its column in large writing (list.test.ts
- *  holds the list to these; board.ts writes everything smaller where the widest would not fit its column). The link
+ *  holds the list to these; layout.ts `fit` writes everything smaller where the widest would not fit its column). The link
  *  is kept, not drawn. */
 export const LODGE_CHARS = 16, NAME_CHARS = 12;
 
