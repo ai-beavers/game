@@ -1,7 +1,8 @@
 // The hotbar's hold, as a player sees it: a good comes out of the backpack with one reach, goes back with one, and
 // a swap is one reach too. Frames of 1/60 s. Run: bun test src/features/trade
 import { expect, test } from "bun:test";
-import { RISE } from "../lantern/stow.ts";
+import { busy, RISE } from "../lantern/stow.ts";
+import { newMotion } from "../../player/state.ts";
 import { full, newHold, shelf, SLOTS, stepHold, useUp } from "./hold.ts";
 import { newLedger } from "./ledger.ts";
 
@@ -42,6 +43,19 @@ test("a swap is one reach; busy waits, and cuts one under way short", () => {
   play(h, 0.2);
   play(h, dt, true);
   expect([h.held, h.reach, h.at]).toEqual(["shell", 0, undefined]);
+});
+
+test("the beaver jolted off the ground for one step as the pinecone goes back, by a stick settling under its feet: the paw still goes all the way to the backpack (issue 196)", () => {
+  const h = newHold(), standing = { ...newMotion(), grounded: true };
+  h.want = "pinecone";
+  play(h, 2);
+  h.want = undefined; // 1 pressed
+  // As measured in the tour: the second frame of the reach, off the ground for a step, and on it again.
+  const frames = [standing, { ...standing, grounded: false, airTime: dt, vertical: 0.3 }, ...Array(120).fill(standing)];
+  let most = 0;
+  for (const m of frames) { stepHold(h, dt, busy(m, false)); most = Math.max(most, h.reach); }
+  expect(most).toBeGreaterThan(0.95);
+  expect([h.held, h.reach]).toEqual([undefined, 0]);
 });
 
 test("six slots: the shelf holds all five goods, the charm after the loaf", () => {
