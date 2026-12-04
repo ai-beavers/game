@@ -2,7 +2,9 @@
 // lifted over every beaver's head. Its two posts (all of it that is solid) keep clear of every leg of the worn path, the
 // ways from the spawn to the dam and to the trading post's spots, the mushrooms and the ways "Eat mushrooms" walks to
 // them, the Hoverboard, the Plane, the trampoline, the Campfire and Mrs. Beaver's spots and ways home, the other boards
-// and everything the world placed; its face, seen from above, of whatever is as tall as it hangs.
+// and everything the world placed; its face, seen from above, of whatever is as tall as it hangs; and from the reading
+// spot, with the camera as "Read the organizers board" leaves it, no tree (its leaves and trunk, as assets/props.glb
+// shapes them and the world places them) comes between the camera and any part of the face.
 // Run: bun test src/features/organizers
 import { expect, test } from "bun:test";
 import { heightAt, pathAt, PATH, POND, SITE, WATER_LEVEL } from "../../world/terrain.ts";
@@ -119,6 +121,77 @@ test("its face, high up, keeps clear of the trees, the Shop, the other boards, t
   const plane = parkedPlace(SPAWN, heightAt, WATER_LEVEL);
   expect(offFace({ x: plane.x, z: plane.z, r: SIZE.span / 2 }), "the parked plane").toBeGreaterThan(1);
   expect(offFace({ x: TRAMPOLINE.x, z: TRAMPOLINE.z, r: TRAMPOLINE.radius + 0.5 }), "the air over the trampoline").toBeGreaterThan(1);
+});
+
+// The trees as the world draws them: each variant's triangles (leaves and wood) from assets/props.glb, in the template's
+// space (the game takes the nodes out of the glb's root, so as they are), scaled, turned and sunk as world/index.ts
+// places them. Spot.variant picks tree_<variant % 4 + 1>.
+const glb = new Uint8Array(await Bun.file(new URL("../../../assets/props.glb", import.meta.url)).arrayBuffer());
+const glbView = new DataView(glb.buffer), jsonLength = glbView.getUint32(12, true), binAt = 20 + jsonLength + 8;
+const gltf = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLength))) as {
+  nodes: { name?: string; mesh?: number; children?: number[] }[];
+  meshes: { primitives: { indices: number; attributes: { POSITION: number } }[] }[];
+  accessors: { bufferView: number; byteOffset?: number; count: number; componentType: number }[];
+  bufferViews: { byteOffset?: number; byteStride?: number }[];
+};
+const numbers = (index: number, size: 1 | 3) => {
+  const a = gltf.accessors[index]!, view = gltf.bufferViews[a.bufferView]!, at = binAt + (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
+  const bytes = size === 3 ? 4 : a.componentType === 5125 ? 4 : 2, stride = view.byteStride ?? bytes * size, out: number[] = [];
+  for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) {
+    const o = at + i * stride + k * bytes;
+    out.push(size === 3 ? glbView.getFloat32(o, true) : bytes === 4 ? glbView.getUint32(o, true) : glbView.getUint16(o, true));
+  }
+  return out;
+};
+const TREE_SHAPES = [1, 2, 3, 4].map((n) => {
+  const node = gltf.nodes.find((x) => x.name === `tree_${n}`)!, triangles: number[][] = [];
+  for (const child of node.children ?? []) for (const p of gltf.meshes[gltf.nodes[child]!.mesh!]!.primitives) {
+    const at = numbers(p.attributes.POSITION, 3), index = numbers(p.indices, 1);
+    for (let i = 0; i < index.length; i += 3) triangles.push([0, 1, 2].flatMap((k) => at.slice(3 * index[i + k]!, 3 * index[i + k]! + 3)));
+  }
+  return triangles;
+});
+type V = readonly [number, number, number];
+/** Whether the segment from o to o + d passes through the triangle t (9 numbers), short of its ends. */
+const crosses = (o: V, d: V, t: number[]) => {
+  const e1 = [t[3]! - t[0]!, t[4]! - t[1]!, t[5]! - t[2]!], e2 = [t[6]! - t[0]!, t[7]! - t[1]!, t[8]! - t[2]!];
+  const p = [d[1] * e2[2]! - d[2] * e2[1]!, d[2] * e2[0]! - d[0] * e2[2]!, d[0] * e2[1]! - d[1] * e2[0]!];
+  const det = e1[0]! * p[0]! + e1[1]! * p[1]! + e1[2]! * p[2]!;
+  if (Math.abs(det) < 1e-12) return false;
+  const s = [o[0] - t[0]!, o[1] - t[1]!, o[2] - t[2]!], u = (s[0]! * p[0]! + s[1]! * p[1]! + s[2]! * p[2]!) / det;
+  if (u < 0 || u > 1) return false;
+  const q = [s[1]! * e1[2]! - s[2]! * e1[1]!, s[2]! * e1[0]! - s[0]! * e1[2]!, s[0]! * e1[1]! - s[1]! * e1[0]!];
+  const v = (d[0] * q[0]! + d[1] * q[1]! + d[2] * q[2]!) / det;
+  if (v < 0 || u + v > 1) return false;
+  const along = (e2[0]! * q[0]! + e2[1]! * q[1]! + e2[2]! * q[2]!) / det;
+  return along > 0 && along < 1;
+};
+
+test("from its reading spot nothing of a tree comes between the camera and its face", () => {
+  // The camera as the station leaves it: behind the beaver at the reading spot, REST_DISTANCE back over its look height.
+  const read = { x: BOARD.x + FRONT.x * READ_AT, z: BOARD.z + FRONT.z * READ_AT };
+  const camera: V = [read.x + FRONT.x * REST_DISTANCE * Math.cos(READ_PITCH), heightAt(read.x, read.z) + LOOK_HEIGHT + REST_DISTANCE * Math.sin(READ_PITCH),
+    read.z + FRONT.z * REST_DISTANCE * Math.cos(READ_PITCH)];
+  const ground = heightAt(BOARD.x, BOARD.z);
+  // Points all over the face, edges and corners too.
+  const face: V[] = [];
+  for (let i = 0; i <= 40; i++) for (let j = 0; j <= 20; j++) {
+    const t = (i / 20 - 1) * BOARD.width / 2;
+    face.push([BOARD.x + ALONG.x * t, ground + BOARD.lift + j / 20 * BOARD.height, BOARD.z + ALONG.z * t]);
+  }
+  // The room the sight lines take up, to leave out the triangles nowhere near it.
+  const lo = [0, 1, 2].map((k) => Math.min(camera[k]!, ...face.map((p) => p[k]!))), hi = [0, 1, 2].map((k) => Math.max(camera[k]!, ...face.map((p) => p[k]!)));
+  placeAll().tree.forEach((tree, i) => {
+    const c = Math.cos(tree.turn), s = Math.sin(tree.turn), foot = heightAt(tree.x, tree.z) - 0.12 * tree.scale;
+    const near = TREE_SHAPES[tree.variant % 4]!.map((t) => {
+      const w: number[] = [];
+      for (let k = 0; k < 9; k += 3) w.push(tree.x + tree.scale * (t[k]! * c + t[k + 2]! * s), foot + tree.scale * t[k + 1]!, tree.z + tree.scale * (t[k + 2]! * c - t[k]! * s));
+      return w;
+    }).filter((w) => [0, 1, 2].every((k) => Math.max(w[k]!, w[k + 3]!, w[k + 6]!) >= lo[k]! && Math.min(w[k]!, w[k + 3]!, w[k + 6]!) <= hi[k]!));
+    if (!near.length) return;
+    const covered = face.filter((p) => near.some((t) => crosses(camera, [p[0] - camera[0], p[1] - camera[1], p[2] - camera[2]], t)));
+    expect(covered.length, `tree ${i} at ${tree.x.toFixed(1)}, ${tree.z.toFixed(1)} covers the face at ${covered.slice(0, 3).map((p) => p.map((n) => n.toFixed(1)).join(", ")).join("; ")}`).toBe(0);
+  });
 });
 
 test("it keeps clear of the Campfire, Mrs. Beaver's spots and her ways home", () => {
