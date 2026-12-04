@@ -39,10 +39,16 @@ const ease = (x: number) => smoothstep(0, 1, x);
 /** How far the paw is on its way to the backpack (Motion.reachBack), t s into a reach: up, there, back down. */
 export const reachAt = (t: number) => t < RISE ? ease(t / RISE) : t < RISE + HOLD ? 1 : t < RISE + HOLD + FALL ? 1 - ease((t - RISE - HOLD) / FALL) : 0;
 
+/** In the air: off the ground for longer than AIRBORNE s (a fall off a ledge), or going up faster than RISING m/s (a
+ *  jump, from its first step). A step or two off it standing still, as a stick settling under the feet jolts the
+ *  beaver, is not: it cut a reach under way short, the good in the paw at once and the paw never up (issue 196). */
+const AIRBORNE = 0.1, RISING = 1;
+const inTheAir = (m: Motion) => !m.grounded && (m.airTime > AIRBORNE || m.vertical > RISING);
+
 /** Busy, so a switch waits: an action under way (the tail slap too), in the air, swimming or diving, sitting or
  *  crawling (the reach over the shoulder would fight the pose). */
 export const busy = (m: Motion, diving: boolean) =>
-  m.action !== "none" || m.actionProgress > 0 || !m.grounded || m.swimming > 0 || diving || m.low !== undefined;
+  m.action !== "none" || m.actionProgress > 0 || inTheAir(m) || m.swimming > 0 || diving || m.low !== undefined;
 
 export function stepStow(s: Stow, dt: number, dark: number, busy: boolean): void {
   if (s.at === undefined) {

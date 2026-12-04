@@ -63,9 +63,18 @@ test("busy after the paw has been to the backpack, the switch still finishes the
 test("busy: an action, the tail slap, in the air, swimming, diving, sitting or crawling; standing on the ground is not", () => {
   const ground = { ...newMotion(), grounded: true };
   expect(busy(ground, false)).toBe(false);
-  for (const m of [{ ...ground, action: "gnaw" as const }, { ...ground, actionProgress: 0.4 }, { ...ground, grounded: false },
+  for (const m of [{ ...ground, action: "gnaw" as const }, { ...ground, actionProgress: 0.4 }, { ...ground, grounded: false, airTime: 0.3 },
     { ...ground, swimming: 1 }, { ...ground, low: "sit" as const }, { ...ground, low: "crawl" as const }]) expect(busy(m, false)).toBe(true);
   expect(busy(ground, true)).toBe(true);
+});
+
+test("off the ground for a step or two, as a stick settling under the feet jolts it, is not in the air: a jump and a fall are", () => {
+  const ground = { ...newMotion(), grounded: true };
+  const jolt = { ...ground, grounded: false, airTime: 1 / 60, vertical: 0.4 };
+  expect(busy(jolt, false)).toBe(false);
+  expect(busy({ ...jolt, vertical: -0.6 }, false)).toBe(false);
+  expect(busy({ ...ground, grounded: false, airTime: 1 / 60, vertical: 4.8 }, false)).toBe(true); // a jump, from its first step
+  expect(busy({ ...ground, grounded: false, airTime: 0.15, vertical: -2 }, false)).toBe(true); // off a ledge
 });
 
 test("a flash switches the lantern off and on while it is out, and does nothing while it is in the backpack", () => {
