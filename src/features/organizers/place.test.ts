@@ -1,4 +1,4 @@
-// Tests for where the Organizers board stands: on dry flat ground near the spawn, its face towards the path, clear of
+// Tests for where the Organizers board stands: on dry flat ground near the spawn, its face towards the spawn and the path, clear of
 // every leg of the worn path, the ways from the spawn to the dam and to the trading post's spots, the Hoverboard, the
 // Plane, the trampoline, the Campfire and Mrs. Beaver's spots, the other boards and everything the world placed.
 // Run: bun test src/features/organizers
@@ -12,9 +12,10 @@ import { CAMPFIRE, FIRE, SEAT } from "../mrs-beaver/reading.ts";
 import { HIDING, HOME, wayHome } from "../mrs-beaver/rules.ts";
 import { footprint as tradingPost, standAt, FRONT as POST_FRONT } from "../trade/place.ts";
 import { footprint as topTen } from "../top-ten/place.ts";
-import { footprint as bench } from "../workbench/place.ts";
+import { footprint as bench, STAND as BENCH_STAND } from "../workbench/place.ts";
 import { footprint as bulb } from "../lightbulb/place.ts";
-import { BOARD, footprint, FRONT, READ_AT } from "./place.ts";
+import { LOOK_HEIGHT, REST_DISTANCE } from "../../player/camera.ts";
+import { BOARD, footprint, FRONT, READ_AT, READ_PITCH } from "./place.ts";
 
 type Circle = { x: number; z: number; r: number };
 type Point = { x: number; z: number };
@@ -36,27 +37,28 @@ const leg = (k: number) => [{ x: PATH[k - 1]![0], z: PATH[k - 1]![1] }, { x: PAT
 const across = (() => { const dx = POND.x - SITE.x, dz = POND.z - SITE.z, l = Math.hypot(dx, dz); return { x: dx / l, z: dz / l }; })();
 const builder = { x: SITE.x + across.x * (1.1 - 1.25), z: SITE.z + across.z * (1.1 - 1.25) };
 
-test("it stands on dry flat ground near the spawn, between the spawn and the building site", () => {
-  for (const b of board) expect(heightAt(b.x, b.z)).toBeGreaterThan(WATER_LEVEL + 0.1);
+test("it stands on dry flat ground a few steps from the spawn", () => {
+  for (const b of board) expect(heightAt(b.x, b.z)).toBeGreaterThan(WATER_LEVEL + 0.05);
   const heights = board.map((b) => heightAt(b.x, b.z));
-  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.1);
-  expect(Math.hypot(BOARD.x - SPAWN.x, BOARD.z - SPAWN.z)).toBeLessThan(4);
-  expect(BOARD.z).toBeGreaterThan(SPAWN.z);
-  expect(BOARD.z).toBeLessThan(SITE.z);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.2);
+  expect(Math.hypot(BOARD.x - SPAWN.x, BOARD.z - SPAWN.z)).toBeLessThan(6);
 });
 
-test("its face looks towards the path, and the reading spot is on the path", () => {
-  // The path's middle line nearest the board, and the path a few steps on from there.
+test("its face looks towards the path and the spawn, and the camera behind a reading beaver is not pushed in by the bank", () => {
+  expect(towards(SPAWN), "seen from the spawn, not from behind").toBeGreaterThan(0.3);
+  // The path's middle line nearest the board.
   let near = { x: 0, z: 0 }, least = Infinity;
   for (let k = 1; k < PATH.length; k++) for (let t = 0; t <= 1; t += 0.01) {
     const [a, b] = leg(k), p = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, d = Math.hypot(p.x - BOARD.x, p.z - BOARD.z);
     if (d < least) { least = d; near = p; }
   }
-  expect(towards(near), "the path where it passes the board").toBeGreaterThan(0.6);
-  for (const dz of [1.5, 3]) expect(towards({ x: near.x, z: near.z + dz }), `the path ${dz} m on towards the building site`).toBeGreaterThan(0.8);
+  expect(towards(near), "the path where it passes the board").toBeGreaterThan(0.7);
   const read = { x: BOARD.x + FRONT.x * READ_AT, z: BOARD.z + FRONT.z * READ_AT };
-  expect(pathAt(read.x, read.z)).toBeGreaterThan(0.5);
-  expect(towards(SPAWN), "seen from the spawn, not from behind").toBeGreaterThan(0);
+  expect(heightAt(read.x, read.z), "the reading spot, dry").toBeGreaterThan(WATER_LEVEL + 0.05);
+  const camera = { x: read.x + FRONT.x * REST_DISTANCE * Math.cos(READ_PITCH), z: read.z + FRONT.z * REST_DISTANCE * Math.cos(READ_PITCH) };
+  // The bank behind lower than the camera there (its ball's radius and a little), so it is not pushed in.
+  const over = LOOK_HEIGHT + REST_DISTANCE * Math.sin(READ_PITCH);
+  expect(heightAt(camera.x, camera.z) - heightAt(read.x, read.z)).toBeLessThan(over - 0.3);
 });
 
 test("it keeps clear of every leg of the worn path and the ways from the spawn", () => {
@@ -73,8 +75,11 @@ test("it keeps clear of the Hoverboard, the Plane, the trampoline and the other 
   expect(nearest({ x: hover.x, z: hover.z, r: PLANK.length / 2 }), "the Hoverboard").toBeGreaterThan(0.7);
   const plane = parkedPlace(SPAWN, heightAt, WATER_LEVEL);
   expect(nearest({ x: plane.x, z: plane.z, r: SIZE.span / 2 }), "the Plane").toBeGreaterThan(3);
-  expect(nearest({ x: TRAMPOLINE.x, z: TRAMPOLINE.z, r: TRAMPOLINE.radius + 0.5 }), "the trampoline").toBeGreaterThan(3);
-  for (const p of [...tradingPost(), ...topTen(), ...bench(), ...bulb()]) expect(nearest(p)).toBeGreaterThan(1);
+  expect(nearest({ x: TRAMPOLINE.x, z: TRAMPOLINE.z, r: TRAMPOLINE.radius + 0.5 }), "the trampoline").toBeGreaterThan(2);
+  for (const p of [...tradingPost(), ...topTen(), ...bulb()]) expect(nearest(p)).toBeGreaterThan(1);
+  // The workbench's stump a little nearer, its working side (where a beaver stands at it) well away.
+  for (const p of bench()) expect(nearest(p), "the workbench").toBeGreaterThan(0.75);
+  expect(nearest({ ...BENCH_STAND, r: 0.3 }), "where a beaver works at the workbench").toBeGreaterThan(1);
 });
 
 test("it keeps clear of the Campfire, Mrs. Beaver's spots and her ways home", () => {

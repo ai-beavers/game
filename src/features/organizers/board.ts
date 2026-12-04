@@ -1,9 +1,9 @@
-// The Organizers board as the world shows it: a whiteboard on two wooden posts on the hill by the path near the spawn
-// (place.ts), a thin grey frame round its white face and a marker tray under it. The face is a dynamic texture drawn as
-// real text in dark-blue marker: the AI Beavers logo (its name) at the top, then one row per entry of the list (list.ts),
-// the name large and the link smaller under it; two columns once there are more than four. Lit by the scene like the
-// Top-ten board (src/features/top-ten/board.ts); a collider over its width keeps the beaver out of it. Drawn once, when
-// the logo and the face's font are there: nothing on it changes while the game is played.
+// The Organizers board as the world shows it: a whiteboard on two wooden posts by the path near the spawn (place.ts), a
+// thin grey frame round its white face and a marker tray under it. The face is a dynamic texture drawn as real text in
+// dark-blue marker: the AI Beavers logo (its name) at the top, then the list (list.ts) in columns, grouped by lodge
+// (layout.ts): the lodge as a small heading, then one row per person, the name in dark marker blue and the link smaller
+// beside it. Lit by the scene like the Top-ten board (src/features/top-ten/board.ts); a collider over its width keeps
+// the beaver out of it. Drawn once, when the logo and the face's font are there: nothing on it changes during play.
 //
 //   const board = createBoard(stage, world)    board.show(entries).then(drawn) · board.light(dark) each picture
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture.js";
@@ -19,75 +19,92 @@ import { material } from "../../world/models.ts";
 import { FONT } from "../hud/style.ts";
 import { faceLight } from "../shop/calendar.ts";
 import { NIGHT_DULL } from "../top-ten/board.ts";
+import { columns, lines } from "./layout.ts";
 import type { Organizer } from "./list.ts";
-import { BOARD, DEPTH } from "./place.ts";
+import { ALONG, BOARD, DEPTH } from "./place.ts";
 
 const { width: WIDTH, height: HEIGHT, lift: LIFT } = BOARD;
-const PX = 1536, PY = Math.round(PX * HEIGHT / WIDTH); // texture, the board's proportions
+const PX = 4096, PY = Math.round(PX * HEIGHT / WIDTH); // texture, the board's proportions
 export const TITLE = "AI BEAVERS", SUBTITLE = "organizers";
+/** Columns of lodges on the face: with the list's longest lines they fill its width as its height. */
+export const COLUMNS = 4;
 /** The marker's dark blue: the writing, and the marker lying in the tray. */
 const MARKER_HEX = 0x1f3a8a, MARKER = `#${MARKER_HEX.toString(16).padStart(6, "0")}`;
-const FADED = "#5b6fae", BOARD_WHITE = "#f6f8f9";
-
-/** The font size (px, at most `size`) at which `text` fits in `width`. */
-function fitted(g: CanvasRenderingContext2D, text: string, weight: number, size: number, width: number) {
-  g.font = `${weight} ${size}px ${FONT}`;
-  const w = g.measureText(text).width;
-  return w <= width ? size : Math.floor(size * width / w);
-}
+const FADED = "#4a5f9e", BOARD_WHITE = "#f6f8f9";
+/** The link's size, of the name's. */
+const LINK = 0.68;
 
 /** A little tilt and shift per line, the same every time, as a hand writes. */
-const hand = (i: number) => ({ tilt: Math.sin(i * 2.7 + 1) * 0.012, dx: Math.sin(i * 4.1) * 6 });
+const hand = (i: number) => ({ tilt: Math.sin(i * 2.7 + 1) * 0.006, dx: Math.sin(i * 4.1) * 4 });
 
+/** Draws the face; returns the entries in the order it wrote them. */
 function draw(texture: DynamicTexture, entries: readonly Organizer[], logo: HTMLImageElement | undefined) {
   const g = texture.getContext() as CanvasRenderingContext2D;
   g.setTransform(-1, 0, 0, 1, PX, 0); // a plane turned to face out shows it mirrored (as the Calendar board's)
   g.fillStyle = BOARD_WHITE; g.fillRect(0, 0, PX, PY);
   // The faint grey of earlier writing wiped off, as on any whiteboard in use.
-  g.fillStyle = "rgba(120, 130, 150, 0.045)";
-  for (let i = 0; i < 7; i++) {
+  g.fillStyle = "rgba(120, 130, 150, 0.04)";
+  for (let i = 0; i < 9; i++) {
     g.beginPath();
-    g.ellipse(PX * (0.12 + 0.13 * i), PY * (0.3 + 0.45 * Math.abs(Math.sin(i * 1.9))), 170 + 40 * Math.sin(i), 50, Math.sin(i * 3) * 0.3, 0, Math.PI * 2);
+    g.ellipse(PX * (0.08 + 0.11 * i), PY * (0.3 + 0.45 * Math.abs(Math.sin(i * 1.9))), 380 + 90 * Math.sin(i), 110, Math.sin(i * 3) * 0.3, 0, Math.PI * 2);
     g.fill();
   }
-  const pad = 70, head = 290; // px on the texture
+  const pad = 70, head = 215; // px on the texture
   g.textBaseline = "middle"; g.fillStyle = MARKER;
-  // The logo at the top: the name AI BEAVERS as its own letters, tinted in the marker's blue (the file is white on
-  // clear) on a canvas of its own; the name written out in its place where the logo could not be loaded.
-  const y = 100;
+  // The logo at the top, with AI BEAVERS in its own letters, tinted in the marker's blue (the file is white on clear)
+  // on a canvas of its own; the name written out in its place where the logo could not be loaded.
+  const y = 98;
   if (logo) {
     const logoH = 165, logoW = Math.round(logoH * logo.width / logo.height);
     const tint = new OffscreenCanvas(logoW, logoH), t = tint.getContext("2d")!;
     t.drawImage(logo, 0, 0, logoW, logoH);
     t.globalCompositeOperation = "source-in"; t.fillStyle = MARKER; t.fillRect(0, 0, logoW, logoH);
-    g.drawImage(tint, (PX - logoW) / 2, y - logoH / 2 - 4);
+    g.drawImage(tint, (PX - logoW) / 2 - 170, y - logoH / 2);
+    g.fillStyle = FADED; g.font = `800 92px ${FONT}`; g.textAlign = "left";
+    g.fillText(SUBTITLE, (PX + logoW) / 2 - 140, y + 42);
   } else {
-    g.textAlign = "center"; g.font = `900 120px ${FONT}`;
-    g.fillText(TITLE, PX / 2, y);
+    g.textAlign = "center"; g.font = `900 150px ${FONT}`;
+    g.fillText(`${TITLE} ${SUBTITLE}`, PX / 2, y);
   }
-  g.fillStyle = FADED; g.font = `800 56px ${FONT}`; g.textAlign = "center";
-  g.fillText(SUBTITLE, PX / 2, y + 118);
-  g.strokeStyle = MARKER; g.lineWidth = 7; g.lineCap = "round";
-  g.beginPath(); g.moveTo(pad + 40, head - 12); g.quadraticCurveTo(PX / 2, head - 2, PX - pad - 40, head - 16); g.stroke();
-  // One row per entry: the name large, the link smaller under it; two columns once there are more than four.
-  const columns = entries.length > 4 ? 2 : 1, perColumn = Math.ceil(entries.length / columns) || 1;
-  const columnWidth = (PX - 2 * pad) / columns, row = Math.min(190, (PY - head - 40) / perColumn);
-  const top = head + 30 + (PY - head - 40 - row * perColumn) / 2;
-  entries.forEach((e, i) => {
-    const column = Math.floor(i / perColumn), r = i % perColumn, { tilt, dx } = hand(i);
-    const cx = pad + columnWidth * (column + 0.5) + dx, cy = top + row * (r + 0.5), inner = columnWidth - 50;
-    g.save();
-    g.translate(cx, cy); g.rotate(tilt);
-    g.textAlign = "center"; g.fillStyle = MARKER;
-    g.font = `800 ${fitted(g, e.name, 800, Math.round(row * 0.46), inner)}px ${FONT}`;
-    g.fillText(e.name, 0, -row * 0.14);
-    g.fillStyle = FADED;
-    g.font = `700 ${fitted(g, e.link, 700, Math.round(row * 0.3), inner)}px ${FONT}`;
-    g.fillText(e.link, 0, row * 0.27);
-    g.restore();
+  g.strokeStyle = MARKER; g.lineWidth = 8; g.lineCap = "round";
+  g.beginPath(); g.moveTo(pad + 60, head - 26); g.quadraticCurveTo(PX / 2, head - 14, PX - pad - 60, head - 30); g.stroke();
+  // The lodges in columns: each lodge a heading (a little shorter than a row), then a row per person, the name and,
+  // smaller, the link beside it.
+  const cols = columns(entries, COLUMNS), tallest = Math.max(1, ...cols.map(lines));
+  const columnWidth = (PX - 2 * pad) / COLUMNS, row = Math.min(90, (PY - head - 30) / tallest), inner = columnWidth - 56;
+  let size = Math.round(row * 0.74); // the name's px; smaller where the widest row would not fit its column
+  const widest = (px: number) => Math.max(0, ...entries.map((e) => {
+    g.font = `800 ${px}px ${FONT}`; const n = g.measureText(e.name).width;
+    g.font = `700 ${Math.round(px * LINK)}px ${FONT}`; return n + px * 0.45 + g.measureText(e.link).width;
+  }));
+  while (size > 12 && widest(size) > inner) size--;
+  const drawn: Organizer[] = [];
+  let line = 0;
+  cols.forEach((col, c) => {
+    const left = pad + columnWidth * c + 28;
+    let at = head + 8 + row / 2;
+    for (const { lodge, people } of col) {
+      g.textAlign = "left"; g.fillStyle = FADED; g.font = `900 ${Math.round(row * 0.6)}px ${FONT}`;
+      g.fillText(lodge, left, at);
+      g.strokeStyle = FADED; g.lineWidth = 4;
+      const w = g.measureText(lodge).width;
+      g.beginPath(); g.moveTo(left, at + row * 0.34); g.lineTo(left + w, at + row * 0.36); g.stroke();
+      at += row;
+      for (const e of people) {
+        const { tilt, dx } = hand(line++);
+        g.save(); g.translate(left + 22 + dx, at); g.rotate(tilt);
+        g.fillStyle = MARKER; g.font = `800 ${size}px ${FONT}`; g.fillText(e.name, 0, 0);
+        const n = g.measureText(e.name).width;
+        g.fillStyle = FADED; g.font = `700 ${Math.round(size * LINK)}px ${FONT}`; g.fillText(e.link, n + size * 0.45, size * 0.06);
+        g.restore();
+        drawn.push(e);
+        at += row;
+      }
+    }
   });
   g.setTransform(1, 0, 0, 1, 0, 0);
   texture.update(true);
+  return drawn;
 }
 
 export function createBoard(stage: Stage, world: World) {
@@ -97,10 +114,13 @@ export function createBoard(stage: Stage, world: World) {
   node.rotation.y = BOARD.yaw; // local +z: out of its face
   node.computeWorldMatrix(true);
 
+  // Each post down to its own ground (it rises a little along the board), a little into it.
   const posts: Mesh[] = [];
   for (const side of [-1, 1]) {
-    const post = MeshBuilder.CreateCylinder("organizers-post", { height: LIFT + HEIGHT + 0.2, diameter: 0.1, tessellation: 8 }, scene);
-    post.position.set(side * (WIDTH / 2 - 0.2), (LIFT + HEIGHT + 0.2) / 2 - 0.05, -0.07);
+    const across = side * (WIDTH / 2 - 0.35), x = BOARD.x + ALONG.x * across, z = BOARD.z + ALONG.z * across;
+    const foot = world.heightAt(x, z) - ground - 0.1, top = LIFT + HEIGHT + 0.12;
+    const post = MeshBuilder.CreateCylinder("organizers-post", { height: top - foot, diameter: 0.14, tessellation: 8 }, scene);
+    post.position.set(across, (top + foot) / 2, -0.09);
     posts.push(post);
   }
   const wood = Mesh.MergeMeshes(posts, true)!;
@@ -152,7 +172,7 @@ export function createBoard(stage: Stage, world: World) {
 
   return {
     /** Draws the entries once the logo and font are there; resolves with what it drew. */
-    show: (entries: readonly Organizer[]) => ready.then(([image]) => { draw(texture, entries, image); return entries; }),
+    show: (entries: readonly Organizer[]) => ready.then(([image]) => draw(texture, entries, image)),
     /** By the sky's dark (0 … 1): its own light as the Calendar board's face, and a duller face at night. */
     light(dark: number) {
       faceMat.emissiveColor.setAll(faceLight(dark));

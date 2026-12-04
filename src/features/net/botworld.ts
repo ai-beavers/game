@@ -162,7 +162,7 @@ export async function loadWorld() {
     ...workbench(), // the workbench's stump (src/features/workbench)
     ...lightbulb(), // the Lightbulb's post beside it (src/features/lightbulb)
     ...topTen(), // the Top-ten board at the building site's edge (src/features/top-ten)
-    ...organizers(), // the Organizers board on the hill by the path near the spawn (src/features/organizers)
+    ...organizers(), // the Organizers board by the path near the spawn (src/features/organizers)
     { x: OLD_BEAVER.x, z: OLD_BEAVER.z, r: OLD_BEAVER_R }, // the Old Beaver (src/features/old-beaver): bots run headless, with no game to ask where he sits
   ];
   const obstacles = (state: BuildState, crates?: Map<number, [number, number, number]>): Circle[] => {
