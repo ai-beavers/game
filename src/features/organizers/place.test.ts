@@ -8,7 +8,9 @@
 // Run: bun test src/features/organizers
 import { expect, test } from "bun:test";
 import { heightAt, pathAt, PATH, POND, SITE, WATER_LEVEL } from "../../world/terrain.ts";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { placeAll, SPAWN } from "../../world/place.ts";
+import { placement, TREE_SINK } from "../../world/placement.ts";
 import { homePlace, PLANK } from "../hoverboard/place.ts";
 import { parkedPlace, SIZE } from "../plane/place.ts";
 import { TRAMPOLINE } from "../trampoline/rules.ts";
@@ -124,8 +126,8 @@ test("its face, high up, keeps clear of the trees, the Shop, the other boards, t
 });
 
 // The trees as the world draws them: each variant's triangles (leaves and wood) from assets/props.glb, in the template's
-// space (the game takes the nodes out of the glb's root, so as they are), scaled, turned and sunk as world/index.ts
-// places them. Spot.variant picks tree_<variant % 4 + 1>.
+// space (the game takes the nodes out of the glb's root, so as they are), placed by world/placement.ts; the variants
+// are the glb's tree_<n> nodes in the order src/props/index.ts loads them.
 const glb = new Uint8Array(await Bun.file(new URL("../../../assets/props.glb", import.meta.url)).arrayBuffer());
 const glbView = new DataView(glb.buffer), jsonLength = glbView.getUint32(12, true), binAt = 20 + jsonLength + 8;
 const gltf = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLength))) as {
@@ -143,8 +145,9 @@ const numbers = (index: number, size: 1 | 3) => {
   }
   return out;
 };
-const TREE_SHAPES = [1, 2, 3, 4].map((n) => {
-  const node = gltf.nodes.find((x) => x.name === `tree_${n}`)!, triangles: number[][] = [];
+const TREE_SHAPES = gltf.nodes.filter((x) => /^tree_[0-9]+$/.test(x.name ?? ""))
+  .sort((a, b) => a.name!.localeCompare(b.name!, "en", { numeric: true })).map((node) => {
+  const triangles: number[][] = [];
   for (const child of node.children ?? []) for (const p of gltf.meshes[gltf.nodes[child]!.mesh!]!.primitives) {
     const at = numbers(p.attributes.POSITION, 3), index = numbers(p.indices, 1);
     for (let i = 0; i < index.length; i += 3) triangles.push([0, 1, 2].flatMap((k) => at.slice(3 * index[i + k]!, 3 * index[i + k]! + 3)));
@@ -182,12 +185,9 @@ test("from its reading spot nothing of a tree comes between the camera and its f
   // The room the sight lines take up, to leave out the triangles nowhere near it.
   const lo = [0, 1, 2].map((k) => Math.min(camera[k]!, ...face.map((p) => p[k]!))), hi = [0, 1, 2].map((k) => Math.max(camera[k]!, ...face.map((p) => p[k]!)));
   placeAll().tree.forEach((tree, i) => {
-    const c = Math.cos(tree.turn), s = Math.sin(tree.turn), foot = heightAt(tree.x, tree.z) - 0.12 * tree.scale;
-    const near = TREE_SHAPES[tree.variant % 4]!.map((t) => {
-      const w: number[] = [];
-      for (let k = 0; k < 9; k += 3) w.push(tree.x + tree.scale * (t[k]! * c + t[k + 2]! * s), foot + tree.scale * t[k + 1]!, tree.z + tree.scale * (t[k + 2]! * c - t[k]! * s));
-      return w;
-    }).filter((w) => [0, 1, 2].every((k) => Math.max(w[k]!, w[k + 3]!, w[k + 6]!) >= lo[k]! && Math.min(w[k]!, w[k + 3]!, w[k + 6]!) <= hi[k]!));
+    const m = placement(tree, TREE_SINK);
+    const near = TREE_SHAPES[tree.variant % TREE_SHAPES.length]!.map((t) =>
+      [0, 3, 6].flatMap((k) => Vector3.TransformCoordinates(new Vector3(t[k]!, t[k + 1]!, t[k + 2]!), m).asArray())).filter((w) => [0, 1, 2].every((k) => Math.max(w[k]!, w[k + 3]!, w[k + 6]!) >= lo[k]! && Math.min(w[k]!, w[k + 3]!, w[k + 6]!) <= hi[k]!));
     if (!near.length) return;
     const covered = face.filter((p) => near.some((t) => crosses(camera, [p[0] - camera[0], p[1] - camera[1], p[2] - camera[2]], t)));
     expect(covered.length, `tree ${i} at ${tree.x.toFixed(1)}, ${tree.z.toFixed(1)} covers the face at ${covered.slice(0, 3).map((p) => p.map((n) => n.toFixed(1)).join(", ")).join("; ")}`).toBe(0);
