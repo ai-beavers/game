@@ -9,7 +9,8 @@
 //   useUp(h, ["feather", "shell"]) goods used up at the workbench: one of them in the paw (or selected) empties it
 //
 // One reach does it all: the paw goes up to the backpack with what it holds, leaves that there at the top, and comes
-// back down with what is wanted (or nothing). A held good still counts in the backpack.
+// back down with what was wanted at the top (or nothing); a slot chosen on the way down is the next reach's. A held good
+// still counts in the backpack.
 import { RISE, HOLD, FALL, reachAt } from "../lantern/stow.ts";
 import { GOODS, type Ledger } from "./ledger.ts";
 
