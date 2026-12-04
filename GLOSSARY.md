@@ -202,6 +202,10 @@ _Avoid_: shroom, fungus, food, item
 Three laps in the canoe round the ring of buoys on the pond, against the clock. The clock starts when the canoe crosses the start line and stops when it crosses it after the third lap; each buoy must be passed in order. Getting out of the canoe abandons the race. The player's best time is kept for the visit. Each player races alone, and no one else sees their race.
 _Avoid_: kart race, time trial, grand prix, track, circuit
 
+**Cyclops**:
+A giant one-eyed creature, mossy and hung with pondweed, that lies hidden in the pond's basin. Once a day, the first time the player's canoe passes over the basin, it rises until its head and shoulders tower over the water, watches the canoe with its one eye, blinks and sinks back. It never harms the beaver or the canoe, and it stays down during a race. Each player has their own, and no one else sees it.
+_Avoid_: monster, giant, boss, enemy, Animal (it does not flee a tail slap)
+
 **Buoy**:
 One of the floats in a ring round the middle of the pond that mark the race's way, riding on the water as the pond rises. Two of them, off the canoe's bank, make the start line. Everyone sees the same buoys.
 _Avoid_: checkpoint, marker, gate, waypoint
@@ -283,6 +287,10 @@ _Avoid_: NPC, AI player
 **Animal**:
 A creature of the world that no player steers: ducks, fish, deer.
 _Avoid_: NPC, mob, wildlife entity
+
+**Canoe elephant**:
+A grey elephant calf, about the beaver's size, who sits in a canoe of his own and paddles it slowly round the pond at every hour, keeping clear of the lodge, the shore and the player's canoe. When the beaver comes close he stops, raises his trunk and trumpets once; a tail slap sends him paddling off like any animal. No one gets into his canoe. Each player sees their own, not always in the same place.
+_Avoid_: elephant boat, elephant canoe (the canoe is the player's), pet, NPC
 
 **River kit**:
 The beaver's child: a small furry beaver on four legs that keeps to the player's beaver, waddles after it over the meadow, bounds to catch up and steps out of its way. Left standing it noses in the ground, looks about, sits up on its haunches, stands up on its two hind feet with its arms close to its body, grooms its muzzle, pats what is before it with a fore paw, or sits, one thing after another; with a trunk or a rock right before it, it stands up and leans its fore paws on it. Standing or sitting it looks up at the beaver. Left behind it calls after the beaver as it starts to run, and chirps when it has caught up, opening its mouth as it does; its orange incisors show under its upper lip. Beside a beaver that stays where it is it lies down and sleeps until the beaver goes; by night it dozes off at every stop. It sleeps over on its side as a seal pup dozes, eyes shut: now and then it rubs its face with a fore paw, stretches its hind feet out and spreads them, wriggles and squeaks softly in its sleep. Then it wakes with a yawn and a stretch. It swims after the beaver through the water, where it only paddles, comes out with a wet coat and, a moment after it has dry ground under it, shakes itself dry. Each player has their own, and no one else sees or hears it.

@@ -22,6 +22,7 @@ import { create as life } from "./life/index.ts";
 import { create as oldBeaver } from "./old-beaver/index.ts";
 import { create as net } from "./net/index.ts";
 import { create as race } from "./race/index.ts";
+import { create as cyclops } from "./cyclops/index.ts";
 import { create as post } from "./post/index.ts";
 import { create as shop } from "./shop/index.ts";
 import { create as sky } from "./sky/index.ts";
@@ -36,4 +37,4 @@ import { create as topTen } from "./top-ten/index.ts";
 import { create as organizers } from "./organizers/index.ts";
 import { create as trampoline } from "./trampoline/index.ts";
 
-export const FEATURES: CreateFeature[] = [controls, sky, danceFloor, lantern, stare, post, build, trade, bakery, workbench, lightbulb, shop, topTen, organizers, canoe, hoverboard, plane, race, flag, trampoline, droppings, mrsBeaver, mushrooms, oldBeaver, fx, life, riverKit, net, audio, hud, stamina, clearView, debug, tour];
+export const FEATURES: CreateFeature[] = [controls, sky, danceFloor, lantern, stare, post, build, trade, bakery, workbench, lightbulb, shop, topTen, organizers, canoe, hoverboard, plane, race, cyclops, flag, trampoline, droppings, mrsBeaver, mushrooms, oldBeaver, fx, life, riverKit, net, audio, hud, stamina, clearView, debug, tour];

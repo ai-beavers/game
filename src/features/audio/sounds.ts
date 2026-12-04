@@ -279,6 +279,15 @@ const RECIPES = {
     bark(0, 0.5);
     bark(0.42, 0.35);
   },
+  /** The Canoe elephant noticing the beaver: a young elephant's trumpet, a brassy blare that swoops up, holds and
+   *  wavers, and falls away; a breathy rush through the trunk under it. */
+  trumpet(ctx, out, t) {
+    const v = rand(0.95, 1.05);
+    buzz(ctx, out, t, { freq: 520 * v, to: 700 * v, filter: 1400 * v, sweep: 2200, q: 2.5, attack: 0.05, decay: 0.35, peak: 0.55 });
+    buzz(ctx, out, t, { at: 0.3, freq: 720 * v, to: 560 * v, filter: 2100 * v, sweep: 1300, q: 2.5, attack: 0.02, decay: 0.45, peak: 0.5 });
+    buzz(ctx, out, t, { freq: 1040 * v, to: 1300 * v, filter: 2600 * v, sweep: 3000, q: 4, attack: 0.06, decay: 0.55, peak: 0.14 }); // the brass's edge
+    burst(ctx, out, t, { filter: "bandpass", freq: 1800 * v, to: 1100, q: 1.2, attack: 0.04, decay: 0.7, peak: 0.2 });
+  },
   /** The River kit left behind: a thin, anxious whine, up and then longer down. */
   squeak(ctx, out, t) {
     const v = rand(0.94, 1.06);

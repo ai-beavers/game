@@ -20,6 +20,9 @@ export const SLOTS = 30;
 /** Sticks the beaver builds onto the lodge after the dam, swimming them out to it. They follow the dam's in
  *  BuildState.dam (slots SLOTS … SLOTS + LODGE - 1), so whatever counts the sticks gone from the world counts them too. */
 export const LODGE = 10;
+/** Where the lodge stands, m: this far from the pond's middle, away from the building site; its sticks reach this far
+ *  round its middle (the Canoe elephant keeps clear of them, src/features/life). */
+export const LODGE_PLACE = { off: 0.6, radius: 1.3 };
 /** Sticks the beaver wedges into the food cache once the lodge stands, diving them down to the pile on the bed beside
  *  it. They follow the lodge's in BuildState.dam (slots SLOTS + LODGE …), counted as theirs are. */
 export const CACHE = 12;

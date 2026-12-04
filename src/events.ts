@@ -35,6 +35,9 @@ export interface GameEvents {
   tailSlap: { place: Vector3; water: boolean; remote?: boolean };
   /** Animals that noticed a tail slap and fled (src/features/life); count: how many. */
   startled: { place: Vector3; count: number };
+  /** The Canoe elephant noticed the beaver (src/features/life): he stopped, raised his trunk and trumpeted; place is
+   *  his, on the water. */
+  trumpet: { place: Vector3 };
   // From the build feature (src/features/build). `tree` is the index in World.trees.
   /** One bite into a tree; progress 0 … 1 towards its fall (standing) or towards breaking it into wood (lying). */
   gnaw: { place: Vector3; tree: number; progress: number };
@@ -79,6 +82,11 @@ export interface GameEvents {
   lap: { lap: number };
   raceFinish: { time: number; best: number; newBest: boolean };
   raceAbandon: Record<string, never>;
+  /** From the cyclops feature (src/features/cyclops), the local player's own: the Cyclops begins to rise out of the
+   *  basin, blinks while it watches the canoe, and begins to sink back. place: where it breaks the water. */
+  cyclopsRise: { place: Vector3 };
+  cyclopsBlink: { place: Vector3 };
+  cyclopsSink: { place: Vector3 };
   /** From the flag feature (src/features/flag): the Flag caught fire, and has burnt down to a charred rag. */
   flagLit: { place: Vector3 };
   flagBurnt: { place: Vector3 };
