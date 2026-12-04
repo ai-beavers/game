@@ -1,19 +1,18 @@
 // Tests for the list of people on the Organizers board. Run: bun test src/features/organizers
 import { expect, test } from "bun:test";
-import { LINK_CHARS, LODGE_CHARS, NAME_CHARS, ORGANIZERS } from "./list.ts";
+import { LODGE_CHARS, NAME_CHARS, ORGANIZERS } from "./list.ts";
 
 test("it is not empty", () => {
   expect(ORGANIZERS.length).toBeGreaterThan(0);
 });
 
-test("every lodge, name and link is written, each fitting on one line of its column", () => {
+test("every lodge, name and link is written, each lodge and name fitting on one line of its column", () => {
   for (const { lodge, name, link } of ORGANIZERS) {
     expect(lodge.trim(), `the lodge of ${name}`).not.toBe("");
     expect(name.trim(), `a name in ${lodge}`).not.toBe("");
     expect(link.trim(), `the link of ${name}`).not.toBe("");
     expect([...lodge].length, lodge).toBeLessThanOrEqual(LODGE_CHARS);
     expect([...name].length, name).toBeLessThanOrEqual(NAME_CHARS);
-    expect([...link].length, link).toBeLessThanOrEqual(LINK_CHARS);
     expect(/[\r\n]/.test(lodge + name + link), `${name}: one line each`).toBe(false);
     expect(/^(https?:\/\/|www\.)/.test(link), `${link}: written without https:// and www.`).toBe(false);
   }

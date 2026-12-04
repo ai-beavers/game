@@ -111,7 +111,7 @@ The board at the edge of the building site that ranks the ten players who have b
 _Avoid_: leaderboard, ranking list, high score, scoreboard, Experience (it counts sticks built in this world, not what a player's browser keeps)
 
 **Organizers board**:
-The big white board on two posts by the path near the spawn, written as with a marker, that names the people who run AI Beavers, each with their own website written under their name. Only those who agreed to be on it are on it. Everyone sees the same board, and nothing on it changes while the game is played.
+The big white board on two posts by the path near the spawn, written as with a marker, that names the people who run AI Beavers, grouped by lodge, only their names written, large enough to read from the path. Only those who agreed to be on it are on it. Everyone sees the same board, and nothing on it changes while the game is played.
 _Avoid_: whiteboard (alone), team board, credits, about page, Top-ten board (that ranks players)
 
 **Build Fridays**:
