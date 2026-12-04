@@ -50,7 +50,8 @@ test("the beaver jolted off the ground for one step as the pinecone goes back, b
   h.want = "pinecone";
   play(h, 2);
   h.want = undefined; // 1 pressed
-  // As measured in the tour: the second frame of the reach, off the ground for a step, and on it again.
+  // As the probe in the tour saw it: in the second frame of the reach off the ground for a step (grounded: false, the
+  // only busy part it recorded), and on it again. The small rise is assumed, not measured.
   const frames = [standing, { ...standing, grounded: false, airTime: dt, vertical: 0.3 }, ...Array(120).fill(standing)];
   let most = 0;
   for (const m of frames) { stepHold(h, dt, busy(m, false)); most = Math.max(most, h.reach); }
