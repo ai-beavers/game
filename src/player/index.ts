@@ -206,6 +206,9 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
     const front = new Vector3(Math.sin(facing) * REACH, 0.1, Math.cos(facing) * REACH).add(feet);
     let best: Stick | undefined, bestDistance = REACH_RADIUS;
     for (const stick of sticks) {
+      // Only a stick lying in the world: one in another beaver's paw (net/things.ts hold) is out of it, and its node's
+      // position is then the paw's small offset, read here as a spot by the world's middle (issue 207).
+      if (!isEnabled(stick.body)) continue;
       const at = stick.body.transformNode.position, d = Math.hypot(at.x - front.x, (at.y - front.y) * 0.5, at.z - front.z);
       if (d < bestDistance && stick !== carried?.stick) { best = stick; bestDistance = d; }
     }
