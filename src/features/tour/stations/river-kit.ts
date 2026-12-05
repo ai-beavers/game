@@ -12,7 +12,7 @@ import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 export const riverKit = (tools: Kit): Station[] => {
-  const { player, world, stage, until, wait, walkTo, expect, flat, sky } = tools;
+  const { player, world, stage, until, wait, walkTo, expect, flat, sky, live } = tools;
   const need = () => (window as { riverKit?: RiverKit }).riverKit ?? skip("no river kit feature");
   /** One of the kit's joints as it is drawn (a joint lies along its own upward axis: the skull from neck to nose). */
   const joint = (name: string) => stage.scene.getNodeByName("river-kit")!.getDescendants(false, (node) => node.name === name)[0] as TransformNode;
@@ -189,25 +189,31 @@ export const riverKit = (tools: Kit): Station[] => {
     // fours, and pats what is before it, its fore paw out ahead. The beaver moves on a little now and then, so that
     // the kit never tires of it. By night the kit dozes at every stop instead.
     ["The kit stands and touches", async () => {
-      const kit = need();
-      if (sky().dark > 0.5) skip("night: the kit dozes at every stop");
-      await together(kit);
-      // Where its head and its right fore paw are, as they are drawn: m above the ground under it, and m ahead of it.
-      const skull = joint("skull"), paw = joint("paw_R");
-      const height = () => skull.getAbsolutePosition().y - world.heightAt(kit.x, kit.z);
-      const out = () => { const p = paw.getAbsolutePosition(); return (p.x - kit.x) * Math.sin(kit.heading) + (p.z - kit.z) * Math.cos(kit.heading); };
-      let low = Infinity, back = Infinity, tall = -Infinity, ahead = -Infinity;
-      const watch = () => {
-        if (kit.speed === 0 && kit.rising <= 0 && kit.doing === "stand") { low = Math.min(low, height()); back = Math.min(back, out()); }
-        if (kit.doing === "tall") tall = Math.max(tall, height());
-        if (kit.doing === "touch" || kit.doing === "lean") ahead = Math.max(ahead, out());
-        return tall > low + 0.08 && ahead > back + 0.03;
-      };
-      for (let round = 0; round < 4 && !watch(); round++) {
-        await walk(kit, 4);
-        await until(watch, 25, "").catch(() => {});
-      }
-      expect(watch(), `left standing, the kit never stood up tall (its head ${(tall - low).toFixed(2)} m above where it is on all fours) and patted something (its paw ${(ahead - back).toFixed(2)} m further out)`);
+      const kit = need(), s = sky(), running = s.running;
+      if (s.dark > 0.5) skip("night: the kit dozes at every stop");
+      // The day held where it is, so that no dusk falls while the kit is watched: a day lasts DAY_SECONDS, and from
+      // late evening night would come within the station's four stops. The live stream leaves the sky alone.
+      if (!live) s.running = false;
+      try { await standsAndTouches(kit); } finally { if (!live) s.running = running; }
     }, "Around the clearing"],
   ];
+  async function standsAndTouches(kit: RiverKit) {
+    await together(kit);
+    // Where its head and its right fore paw are, as they are drawn: m above the ground under it, and m ahead of it.
+    const skull = joint("skull"), paw = joint("paw_R");
+    const height = () => skull.getAbsolutePosition().y - world.heightAt(kit.x, kit.z);
+    const out = () => { const p = paw.getAbsolutePosition(); return (p.x - kit.x) * Math.sin(kit.heading) + (p.z - kit.z) * Math.cos(kit.heading); };
+    let low = Infinity, back = Infinity, tall = -Infinity, ahead = -Infinity;
+    const watch = () => {
+      if (kit.speed === 0 && kit.rising <= 0 && kit.doing === "stand") { low = Math.min(low, height()); back = Math.min(back, out()); }
+      if (kit.doing === "tall") tall = Math.max(tall, height());
+      if (kit.doing === "touch" || kit.doing === "lean") ahead = Math.max(ahead, out());
+      return tall > low + 0.08 && ahead > back + 0.03;
+    };
+    for (let round = 0; round < 4 && !watch(); round++) {
+      await walk(kit, 4);
+      await until(watch, 25, "").catch(() => {});
+    }
+    expect(watch(), `left standing, the kit never stood up tall (its head ${(tall - low).toFixed(2)} m above where it is on all fours) and patted something (its paw ${(ahead - back).toFixed(2)} m further out)`);
+  }
 };
