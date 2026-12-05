@@ -18,6 +18,7 @@ import { CACHE, LODGE, live as standing, SLOTS, STICKS, type BuildState } from "
 import { FIRST_RIM } from "../../world/terrain.ts";
 import type { BiteReport } from "../build/tree.ts";
 import { isEnabled } from "../../physics.ts";
+import { aroundHill } from "./way.ts";
 import { FALL, HOLD, RISE } from "../lantern/stow.ts";
 
 const STUCK_TIME = 2.5; // s: moving less than STUCK_MOVE in this long means something is in the way
@@ -183,7 +184,8 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
     return near ? `; in the way: ${name ?? "a collider"} at ${fmt(near.point)}, ${near.distance.toFixed(2)} m ahead` : "; nothing in the way within 1 m";
   };
 
-  /** Walks (or runs) to x, z until near it or `arrived` says so. Stuck the first time on the way, it jumps forward (over
+  /** Walks (or runs) to x, z until near it or `arrived` says so; round the hill where straight on climbs its steep
+   *  ground (way.ts). Stuck the first time on the way, it jumps forward (over
    *  a log, a lying trunk); stuck again, it steps aside, round what is too tall to jump. hop: in
    *  fast mode the way is not what is tested, so it starts HOP metres short of the goal instead. */
   const walkTo = async (x: number, z: number, { run = 0, near = 0.4, arrived = (): boolean => false, limit = 40, hop = false } = {}) => {
@@ -194,6 +196,9 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
       player.teleport(hx, world.heightAt(hx, hz), hz, facing);
       player.camera.yaw = facing + Math.PI;
     }
+    // Straight on up the hill's steep side (from a stick that rolled down there), it goes round the hill first.
+    const via = flat(x, z) > near && !arrived() ? aroundHill(player.feet, { x, z }) : undefined;
+    if (via) await walkTo(via.x, via.z, { run, near: 0.8, arrived, limit, hop: false });
     want.to = new Vector3(x, 0, z);
     want.run = run;
     let t = 0, since = 0, from = player.feet.clone(), dodges = 0, jumped = false;
