@@ -5,17 +5,19 @@
 //
 //   aroundHill(from, to)   where to walk first so the way from `from` to `to` climbs nothing too steep, round the
 //                          hill; undefined: straight on is fine (or the steep ground in the way is not the hill's)
+//   steepest(a, b)         the steepest rise on the straight way from a to b (rise over run), and where it is
+//   WALKABLE               the steepest rise the tour's beaver walks up
 import { SLOPE } from "../../player/state.ts";
 import { heightAt, HILL, hillHeight } from "../../world/terrain.ts";
 
 type XZ = { x: number; z: number };
 
 const STEP = 0.25; // m between the heights compared along a way
-const WALKABLE = Math.tan(SLOPE) * 0.8; // rise over run: what the beaver walks up with room to spare
+export const WALKABLE = Math.tan(SLOPE) * 0.8; // rise over run: what the beaver walks up with room to spare
 const RINGS = [5, 6, 7, 8.5, 10], TURNS = 36; // m from the hill's top, and points on each ring, where a detour may turn
 
 /** The steepest rise on the straight way from a to b, as rise over run, and where it is. */
-const steepest = (a: XZ, b: XZ) => {
+export const steepest = (a: XZ, b: XZ) => {
   const len = Math.hypot(b.x - a.x, b.z - a.z);
   let rise = 0, at = a;
   for (let s = 0; s + STEP <= len; s += STEP) {
