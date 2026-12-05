@@ -1,6 +1,6 @@
 // Dam work: fell a tree, gnaw it into wood, watch it grow back, carry a stick, build the dam, the lodge, the food cache.
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import { LODGE, moundHeight, REGROW, SLOTS, SPROUT, STICKS } from "../../build/rules.ts";
+import { live as standing, LODGE, moundHeight, REGROW, SLOTS, SPROUT, STICKS } from "../../build/rules.ts";
 import { DAWN } from "../../flag/state.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
@@ -38,7 +38,8 @@ export const dam = (kit: Kit): Station[] => {
           return wait(8); // a look at it growing
         }
         if (r.what === "stands") await fell(r.i, () => undefined); // this tree grown back, no other
-        return split(r.i);
+        await split(r.i);
+        return;
       }
       const i = last.treeSplits?.tree, t = () => b.state.trees[i!];
       if (i === undefined || !t()?.split || t()!.grown) return skip("no tree went into wood this round");
@@ -127,6 +128,20 @@ export const dam = (kit: Kit): Station[] => {
       } finally {
         s.setHour(hour); s.running = running;
       }
+    }, "Dam work"],
+    // The tour's world is shared and kept: another beaver (the stream's page, a player) fells trees and gnaws them into
+    // wood while this one is busy. Here that other beaver is played through the build debug, the same changes in the
+    // same world: it takes the nearest tree down into wood before this one gets there, and this one goes for the next
+    // tree and fells it; then it takes that one into wood too, and its wood lies there for this one all the same.
+    ["Another beaver takes the tree", async () => {
+      if (live) return skip("only in a test: it takes two trees for the show");
+      const b = needBuild(), [i, j] = standingTrees(b);
+      if (j === undefined) return skip("fewer than two trees stand");
+      expect(b.fell(i!) && b.split(i!), `the other beaver could not take tree ${i} into wood`);
+      const got = await fell(i!);
+      expect(got !== i && standing(b.state.trees[got])?.fell !== undefined, `went for tree ${i}, gone into wood, and felled tree ${got}`);
+      expect(b.split(got), `the other beaver could not take tree ${got} into wood`);
+      expect(!(await split(got, true)), `tree ${got} went into wood by the other beaver, yet this one gnawed it`);
     }, "Dam work"],
     // After the dam: swim sticks out to the lodge. Run alone (station=Build the lodge) it finishes the tour's own dam
     // first, so the lodge is there; in the whole tour it waits for a full dam.
