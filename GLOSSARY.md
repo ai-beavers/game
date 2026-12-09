@@ -174,6 +174,10 @@ _Avoid_: story time, storytelling, family (the two of them are the player and Mr
 A matching look for the beaver's shirt and hat, bought once at the shop with experience and then worn whenever the player likes. It changes only how the beaver looks, never what it can do. The Shark outfit wears a hood in the hat's place: grey, a fin on top, a row of teeth round the face. The Fish outfit wears the fish hat in the hat's place. The Raccoon outfit wears the raccoon hood in the hat's place.
 _Avoid_: skin, costume, clothes
 
+**Coat**:
+A beaver's fur: its colour, how long and how thick it is. It differs over the body: longest and darkest on the back, paler, shorter and denser on the belly, short on the head and paws; the tail is bare. Each player's beaver has its own, which comes from the player's name, so everyone sees the same player in the same coat, and a new name brings a new coat. The player does not choose it, and it never changes what the beaver can do. Mrs. Beaver, the Old Beaver, the Shopkeeper and the River kit each have a coat of their own that no player's matches.
+_Avoid_: fur colour, pelt, skin (an Outfit is not a coat)
+
 **Fish hat**:
 The Fish outfit's headwear: a soft cloth fish like the pond's roach, lying lengthwise on the beaver's crown, its open mouth over the brow and its tail fin standing up behind. Like every outfit's hat, it only changes how the beaver looks.
 _Avoid_: fish hood (the hood is the Shark's), fish helmet, fish costume
