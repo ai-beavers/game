@@ -5,11 +5,13 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js"
 import { Vector2, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import type { CreateFeature } from "../../game.ts";
 import { daylightOf, EXPOSURE, SKY_FILL, SUN_INTENSITY } from "../../light.ts";
+import { coverOf } from "../../world/grass.ts";
 import { waterOf } from "../../world/water.ts";
 import { dayAt, goldenHour } from "./clock.ts";
 import { newClock, START, type Clock } from "./day.ts";
 import { createDome } from "./dome.ts";
-import { makeFireflies, makeMist, makeRain } from "./effects.ts";
+import { coverGround } from "./cover.ts";
+import { makeFireflies, makeMist, makeRain, makeSnow } from "./effects.ts";
 import { holdWeather, KINDS, newWeather, releaseWeather, stepWeather, type Kind } from "./weather.ts";
 
 /** The clock (day.ts): its own day, or, in a shared world, the server's (follow, set by src/features/net). */
@@ -18,12 +20,16 @@ export interface SkyState extends Omit<Clock, "step"> {
   /** 0 … 1: the golden hour as it shows, a low sun in clear air. */
   golden: number;
   weather: Kind; clouds: number; rain: number; fog: number; wind: number; wet: number;
+  /** 0 … 1: how hard the snow falls, and how white it has made the ground and the meadow. */
+  snow: number; cover: number;
   setWeather(kind: Kind | "auto"): void;
 }
 
 const WHITE = Color3.White();
 const DAY_HORIZON = new Color3(0.76, 0.86, 0.92), DUSK = new Color3(0.86, 0.46, 0.26);
 const NIGHT = new Color3(0.054, 0.079, 0.155), GREY = new Color3(0.53, 0.59, 0.65), MOONLIT = new Color3(0.46, 0.58, 0.95);
+/** The snowflakes' colour by day. */
+const FLAKE = new Color3(0.9, 0.92, 0.95);
 /** The clear sky's own light, which is all a shadow gets, and the air between the eye and a low sun. */
 const BLUE = new Color3(0.72, 0.87, 1.12), SUNLIT_AIR = new Color3(1, 0.84, 0.56);
 /** How much of BLUE the sky's light has at noon, and how much more in the golden hour, against the warm sun. */
@@ -42,16 +48,21 @@ export const create: CreateFeature = game => {
   // Onto the clock itself, so its hour and running stay what it says.
   const state: SkyState = Object.assign(clock, {
     dark: 0, golden: 0, weather: weather.kind, clouds: weather.clouds, rain: weather.rain, fog: weather.fog, wind: weather.wind, wet: weather.wet,
+    snow: weather.snow, cover: weather.cover,
     setWeather(kind: Kind | "auto") { if (kind === "auto") releaseWeather(weather); else if (KINDS.includes(kind)) holdWeather(weather, kind); },
   });
   game.sky = state;
   Object.assign(window, { sky: state });
 
-  const water = waterOf(scene), rain = makeRain(scene), mist = makeMist(scene), fireflies = makeFireflies(scene), dome = createDome(scene);
+  const water = waterOf(scene), rain = makeRain(scene), snow = makeSnow(scene), mist = makeMist(scene), fireflies = makeFireflies(scene), dome = createDome(scene);
   const ground = scene.getMeshByName("ground")?.material;
   const dry = ground instanceof StandardMaterial ? ground.diffuseColor.clone() : null;
+  const cover = ground instanceof StandardMaterial ? coverGround(ground) : null, blades = coverOf(scene);
+  const flake = new Color3();
   const horizon = new Color3(), wind = new Vector2(), drift = new Vector2(), ahead = new Vector3();
-  scene.onDisposeObservable.add(game.settings.on(({quality}) => dome.quality(quality)));
+  // settings.quality: low draws half the flakes (each of 2200 is a quad blended over the picture).
+  let flakes = 1;
+  scene.onDisposeObservable.add(game.settings.on(({quality}) => { dome.quality(quality); flakes = quality === "low" ? 0.5 : 1; }));
   scene.fogMode = Scene.FOGMODE_EXP2;
   const grade = scene.imageProcessingConfiguration, curves = new ColorCurves();
   curves.shadowsHue = curves.midtonesHue = 228;
@@ -74,7 +85,7 @@ export const create: CreateFeature = game => {
     const eye = scene.activeCamera ?? game.stage.camera, above = eye.globalPosition.y > (water?.level ?? game.world.waterLevel) ? 1 : 0;
     eye.getDirectionToRef(Vector3.Forward(scene.useRightHandedSystem), ahead);
     Color3.LerpToRef(horizon, SUNLIT_AIR, above * golden * Math.max(0, Vector3.Dot(ahead, day.sun)) ** 2 * 0.5, scene.fogColor);
-    scene.fogDensity = 0.012 + fog * 0.058 + weather.rain * 0.012 + day.mist * 0.006 + golden * 0.0045;
+    scene.fogDensity = 0.012 + fog * 0.058 + weather.rain * 0.012 + weather.snow * 0.01 + day.mist * 0.006 + golden * 0.0045;
     sun.direction.copyFrom(day.light);
     sun.diffuse.copyFrom(day.color);
     sun.intensity = day.intensity / SUN_INTENSITY * 1.6 * (1 - clouds * 0.77) * (1 - fog * 0.35) * (1 + 0.37 * golden);
@@ -98,11 +109,17 @@ export const create: CreateFeature = game => {
       dry.scaleToRef(1 - wet * 0.32, ground.diffuseColor);
       ground.specularColor.setAll(0.06 + wet * 0.2);
     }
+    cover?.set(weather.cover, game.world.waterLevel);
+    if (blades) blades.value = weather.cover;
     wind.set(0.8, 0.45).scaleInPlace(0.5 + 4 * weather.wind);
     rain(time, weather.rain, wind, (scene.activeCamera ?? game.stage.camera).position, horizon);
+    // The flakes in the light of the hour: near white by day, the moon's dim blue by night.
+    Color3.LerpToRef(FLAKE, MOONLIT, day.night, flake);
+    flake.scaleInPlace(1 - 0.72 * day.night);
+    snow(time, weather.snow * flakes, wind, (scene.activeCamera ?? game.stage.camera).position, water?.level ?? game.world.waterLevel, flake);
     mist(time, Math.min(1, day.mist + fog * 0.45), game.world.waterLevel, horizon);
-    fireflies(time, day.dark * (1 - weather.rain) * (1 - fog * 0.7), game.world.waterLevel);
-    Object.assign(state, { dark: day.dark, golden, weather: weather.kind, clouds, fog, rain: weather.rain, wind: weather.wind, wet });
+    fireflies(time, day.dark * (1 - weather.rain) * (1 - weather.snow) * (1 - fog * 0.7), game.world.waterLevel);
+    Object.assign(state, { dark: day.dark, golden, weather: weather.kind, clouds, fog, rain: weather.rain, wind: weather.wind, wet, snow: weather.snow, cover: weather.cover });
   }
   update();
   return {

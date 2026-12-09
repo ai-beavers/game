@@ -15,6 +15,8 @@ import { BASIN, FIRST_RIM, groundColor, heightAt, pathAt, RIM, SITE, pondRatio, 
 const TILE = 11, REACH = 27; // m: the side of a tile of grass; the farthest a blade still stands (the shader's reach)
 
 export const grassOf = (scene: Scene) => scene.metadata.wind as { value: number } | undefined;
+/** How white the snow has made the meadow, 0 … 1: set by the sky (src/features/sky), the blades follow it. */
+export const coverOf = (scene: Scene) => scene.metadata.cover as { value: number } | undefined;
 
 // The blades are lit the way the StandardMaterial of the ground beneath them is (sky from above, the sun through its
 // shadow map, the sum clamped at 1, the same fog, and like it turned into linear light when the picture's image
@@ -22,8 +24,9 @@ export const grassOf = (scene: Scene) => scene.metadata.wind as { value: number 
 // Each blade carries that colour and a random share that decides how far from the camera it still stands, so the
 // meadow thins out with distance without an edge.
 export function buildGrass({ scene, camera }: Stage, blocked: (x: number, z: number) => boolean, soil: StandardMaterial) {
-  const random = seeded(11), wind = { value: 0.25 };
+  const random = seeded(11), wind = { value: 0.25 }, cover = { value: 0 };
   scene.metadata.wind = wind;
+  scene.metadata.cover = cover;
   const mesh = new Mesh("grass", scene), data = new VertexData();
   data.positions = [-0.012,0,0, 0.012,0,0, 0.045,0.15,0.025, 0,0,-0.015, 0,0,0.015, -0.03,0.12,0.025, 0.02,0,0.02, 0.038,0,0.02, 0.071,0.18,0.02];
   data.indices = [0,1,2,3,4,5,6,7,8];
@@ -34,7 +37,7 @@ export function buildGrass({ scene, camera }: Stage, blocked: (x: number, z: num
     vertexSource: `precision highp float; attribute vec3 position; attribute vec4 ground;
       #include<instancesDeclaration>
       uniform mat4 viewProjection, lightMatrix; uniform highp sampler2DShadow shadowMap;
-      uniform vec3 eye, sky, sun, toSun, soil, fogColor; uniform float time, wind, fogDensity, edge, gamma, exposure;
+      uniform vec3 eye, sky, sun, toSun, soil, fogColor; uniform float time, wind, fogDensity, edge, gamma, exposure, cover;
       varying vec3 colour; ${LANTERN_GLSL}
       void main() {
         #include<instancesVertex>
@@ -52,13 +55,14 @@ export function buildGrass({ scene, camera }: Stage, blocked: (x: number, z: num
         shadow = mix(shadow, 1., smoothstep(1. - edge, 1., clamp(dot(clip.xy, clip.xy), 0., 1.)));
         float facing = max(0., toSun.y) + .3 * h * length(toSun.xz) * step(0., toSun.y); // a low sun lights the tips
         vec3 own = mix(ground.rgb, vec3(.3, .42, .15), flower * step(position.y, .095)); // a flower's stalk is green
+        own = mix(own, vec3(.86, .89, .93), cover * (1. - flower) * (1. - weed)); // snow on the blades, not on flowers or pondweed
         own *= mix(1., min(1., 1. / exposure), flower); // near white: however far the eye opens up, a petal is no brighter than by day (it would bloom)
         vec3 lit = own * soil * mix(vec3(.55,.57,.52), vec3(1.15,1.2,.95), h) * clamp(sky + sun * facing * shadow + lantern(p.xyz), 0., 1.);
         colour = pow(mix(fogColor, lit, clamp(exp(-pow(fogDensity * far, 2.)), 0., 1.)), vec3(gamma));
       }`,
     fragmentSource: `precision highp float; varying vec3 colour; void main(){ gl_FragColor = vec4(colour, 1.); }`,
   }, { attributes: ["position", "ground"], uniforms: ["world", "viewProjection", "lightMatrix", "eye", "time", "wind", "sky", "sun", "toSun",
-    "soil", "fogColor", "fogDensity", "edge", "gamma", "exposure", ...LANTERN_UNIFORMS], samplers: ["shadowMap"] });
+    "soil", "fogColor", "fogDensity", "edge", "gamma", "exposure", "cover", ...LANTERN_UNIFORMS], samplers: ["shadowMap"] });
   mesh.material = mat;
   mat.backFaceCulling = false;
   const light = daylightOf(scene)!;
@@ -146,7 +150,7 @@ export function buildGrass({ scene, camera }: Stage, blocked: (x: number, z: num
     light.sky.diffuse.scaleToRef(light.sky.intensity, sky);
     light.sun.diffuse.scaleToRef(light.sun.intensity, sun);
     light.sun.direction.scaleToRef(-1, toSun);
-    mat.setFloat("time", time).setFloat("wind", wind.value).setColor3("sky", sky).setColor3("sun", sun).setVector3("toSun", toSun)
+    mat.setFloat("time", time).setFloat("wind", wind.value).setFloat("cover", cover.value).setColor3("sky", sky).setColor3("sun", sun).setVector3("toSun", toSun)
       .setColor3("soil", soil.diffuseColor).setColor3("fogColor", scene.fogColor).setFloat("fogDensity", scene.fogMode ? scene.fogDensity : 0)
       .setFloat("edge", light.shadows.frustumEdgeFalloff).setFloat("gamma", scene.imageProcessingConfiguration.applyByPostProcess ? 2.2 : 1).setVector3("eye", (scene.activeCamera ?? camera).globalPosition)
       .setFloat("exposure", scene.imageProcessingConfiguration.exposure).setVector3("lanternAt", light.lantern.at).setColor3("lanternGlow", light.lantern.glow);
