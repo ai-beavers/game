@@ -2,7 +2,7 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { live as standing, LODGE, moundHeight, REGROW, SLOTS, SPROUT, STICKS } from "../../build/rules.ts";
 import { DAWN } from "../../flag/state.ts";
-import { skip, type Kit } from "../kit.ts";
+import { BITES, skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 /** What the droppings feature puts on window for tools (src/features/droppings/index.ts); the part the tour needs. */
@@ -11,7 +11,7 @@ interface DroppingsDebug { count: number; most: number; text: string }
 const BATCH = 3; // sticks built per visit, live and plain; fast builds to the next half of the dam, then the lodge
 
 export const dam = (kit: Kit): Station[] => {
-  const { player, world, fast, live, requested, wait, until, walkTo, tap, expect, after, last, needBuild, standingTrees, fell, split, fetchStick, buildUpTo, stockUpTo, regrowing, reach, sky } = kit;
+  const { player, world, fast, live, requested, wait, until, walkTo, tap, expect, after, last, needBuild, standingTrees, fell, split, other, fetchStick, buildUpTo, stockUpTo, regrowing, reach, sky } = kit;
   let felled = -1;
   return [
     ["Fell a tree", async () => {
@@ -129,18 +129,31 @@ export const dam = (kit: Kit): Station[] => {
         s.setHour(hour); s.running = running;
       }
     }, "Dam work"],
-    // The tour's world is shared and kept: another beaver (the stream's page, a player) fells trees and gnaws them into
-    // wood while this one is busy. Here that other beaver is played through the build debug, the same changes in the
-    // same world: it takes the nearest tree down into wood before this one gets there, and this one goes for the next
-    // tree and fells it; then it takes that one into wood too, and its wood lies there for this one all the same.
+    // The tour's world is shared and kept: another beaver (a bot, the stream's page, a player) fells trees and gnaws
+    // them into wood while this one is busy. Here that other beaver is played through the build debug (kit.other), the
+    // same changes in the same world: it takes the nearest tree down into wood before this one gets there, so this one
+    // goes for the next tree. While this one gnaws that one, its Bite seen shallow, the other takes the last bites and
+    // breaks it into wood at once (a bot's fall, rest and split may come in one message: no rest is seen here), so
+    // this one goes for a third tree and fells it; then the other takes that one into wood too, and its wood lies there
+    // for this one all the same.
     ["Another beaver takes the tree", async () => {
-      if (live) return skip("only in a test: it takes two trees for the show");
-      const b = needBuild(), [i, j] = standingTrees(b);
-      if (j === undefined) return skip("fewer than two trees stand");
-      expect(b.fell(i!) && b.split(i!), `the other beaver could not take tree ${i} into wood`);
-      const got = await fell(i!);
-      expect(got !== i && standing(b.state.trees[got])?.fell !== undefined, `went for tree ${i}, gone into wood, and felled tree ${got}`);
-      expect(b.split(got), `the other beaver could not take tree ${got} into wood`);
+      if (live) return skip("only in a test: it takes three trees for the show");
+      const b = needBuild(), [i, , k] = standingTrees(b);
+      if (k === undefined) return skip("fewer than three trees stand");
+      const take = (t: number) => other(() => b.fell(t) && b.split(t));
+      expect(take(i!), `the other beaver could not take tree ${i} into wood`);
+      const felling = fell(i!);
+      // The tree this beaver gnaws now, its Bite shallow, far from the fall its own teeth would bring: the other beaver
+      // takes it (fell() then looks at the Bite no more).
+      const gnawn = () => { const t = b.gnaws; return t !== undefined && t !== i && (b.views.get(t)?.biteReport().depth ?? 0) >= BITES[0][0] ? t : undefined; };
+      let j: number | undefined, settled = false;
+      felling.then(() => { settled = true; }, () => { settled = true; });
+      await until(() => settled || (j = gnawn()) !== undefined, 60, "this beaver never gnawed a next tree");
+      if (j === undefined) await felling; // its own failure first, if it failed
+      expect(j !== undefined && take(j), `the other beaver could not take tree ${j}, the one this beaver gnawed, into wood`);
+      const got = await felling;
+      expect(got !== i && got !== j && standing(b.state.trees[got])?.fell !== undefined, `went for tree ${i}, then ${j}, both gone into wood, and felled tree ${got}`);
+      expect(other(() => b.split(got)), `the other beaver could not take tree ${got} into wood`);
       expect(!(await split(got, true)), `tree ${got} went into wood by the other beaver, yet this one gnawed it`);
     }, "Dam work"],
     // After the dam: swim sticks out to the lodge. Run alone (station=Build the lodge) it finishes the tour's own dam
