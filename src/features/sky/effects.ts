@@ -8,7 +8,7 @@ import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial.js";
 import { Vector2, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { POND } from "../../world/terrain.ts";
 
-const DROPS = 2600, BOX = 26, HEIGHT = 14, FLIES = 48;
+const DROPS = 2600, FLAKES = 2200, BOX = 26, HEIGHT = 14, FLIES = 48;
 
 function atmosphere(scene: Scene, name: string, vertex: string, fragment: string, attributes: string[], uniforms: string[]) {
   const material = new ShaderMaterial(name, scene, {
@@ -74,6 +74,66 @@ export function makeRain(scene: Scene) {
   return (time: number, amount: number, wind: Vector2, camera: Vector3, color: Color3) => {
     mesh.setEnabled(amount > 0.001);
     material.setFloat("time", time).setFloat("amount", amount).setVector2("wind", wind).setVector3("centre", camera).setColor3("color", color);
+  };
+}
+
+/** Small soft flakes that drift down slowly and sway, blown by the wind, in a box that travels with the camera; they
+ *  end at the pond's surface. Their colour is the light's, so they are dim at night. */
+export function makeSnow(scene: Scene) {
+  const corners = new Float32Array(FLAKES * 4 * 2), seeds = new Float32Array(FLAKES * 4 * 4), index: number[] = [];
+  for (let d = 0; d < FLAKES; d++) {
+    const seed = [Math.random(), Math.random(), Math.random(), Math.random()];
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, y], k) => {
+      corners.set([x!, y!], (d * 4 + k) * 2);
+      seeds.set(seed, (d * 4 + k) * 4);
+    });
+    const v = d * 4;
+    index.push(v, v + 1, v + 2, v + 2, v + 1, v + 3);
+  }
+  const mesh = new Mesh("snow", scene);
+  mesh.setVerticesData("position", new Float32Array(FLAKES * 12), false, 3);
+  mesh.setVerticesData("corner", corners, false, 2);
+  mesh.setVerticesData("seed", seeds, false, 4);
+  mesh.setIndices(index);
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.isPickable = false;
+  const material = atmosphere(scene, mesh.name, `
+      attribute vec2 corner;
+      attribute vec4 seed;
+      uniform float time, amount, level;
+      uniform vec2 wind;
+      uniform vec3 centre;
+      varying float vAlpha;
+      varying vec2 vCorner;
+      void main() {
+        float speed = 0.9 + 0.7 * seed.z, fall = mod(seed.w * ${HEIGHT}.0 + time * speed, ${HEIGHT}.0);
+        vec3 p = vec3(seed.x * ${BOX}.0, ${HEIGHT}.0 - fall, seed.y * ${BOX}.0);
+        p.xz += wind * 0.3 * (fall / speed); // blown along while it falls
+        p.x += 0.35 * sin(time * (0.9 + seed.z) + seed.x * 40.0); // and swaying
+        p.z += 0.35 * cos(time * (0.7 + seed.w) + seed.y * 40.0);
+        p.xz = centre.xz + mod(p.xz - centre.xz + ${BOX / 2}.0, ${BOX}.0) - ${BOX / 2}.0;
+        p.y += centre.y - 3.0;
+        vec3 toEye = normalize(cameraPosition - p), side = normalize(cross(vec3(0.0, 1.0, 0.0), toEye)), up = cross(toEye, side);
+        float size = 0.022 + 0.018 * seed.x + 0.0015 * distance(p, cameraPosition); // a soft dot, a pixel or two far off
+        p += (side * corner.x + up * corner.y) * size;
+        vCorner = corner;
+        vAlpha = step(seed.z, amount) * step(level, p.y) * (1.0 - smoothstep(4.0, ${BOX / 2}.0, distance(p.xz, centre.xz)));
+        gl_Position = projection * view * vec4(p, 1.0);
+      }`, `
+      uniform vec3 color;
+      varying float vAlpha;
+      varying vec2 vCorner;
+      void main() {
+        float a = vAlpha * (1.0 - smoothstep(0.3, 1.0, length(vCorner)));
+        if (a <= 0.004) discard;
+        gl_FragColor = vec4(color, a * 0.85);
+
+      }`, ["position", "corner", "seed"], ["time", "amount", "level", "wind", "centre", "color"]);
+  mesh.material = material;
+  return (time: number, amount: number, wind: Vector2, camera: Vector3, level: number, color: Color3) => {
+    mesh.setEnabled(amount > 0.001);
+    material.setFloat("time", time).setFloat("amount", amount).setFloat("level", level).setVector2("wind", wind)
+      .setVector3("centre", camera).setColor3("color", color);
   };
 }
 
