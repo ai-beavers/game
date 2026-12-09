@@ -1,11 +1,12 @@
 // Touch controls: a stick that appears under the left thumb, dragging on the right half turns the camera, two
 // fingers there pinch to zoom (the third-person view only), and buttons under the right thumb (jump, use, run, slap the tail, dive while held: sit on land,
-// crawl while held, and Light to flash the lantern while it is out) plus small pause, photo and view buttons at the top right.
+// crawl while held, Light to flash the lantern while it is out, and Ride to get on or off the Motorbike while that can be done) plus small pause, photo and view buttons at the top right.
 //
 //   const pad = touchControls(game);          builds the overlay and listens on the canvas
 //   game.player.keys.add(pad);                pad.read(input) fills the player's Input once per step
 //   pad.show(visible);                        once per frame: hidden for the photo mode and the pause menu
 //   pad.light(out);                           once per frame: the Light button only while the lantern is out
+//   pad.ride(can);                            once per frame: the Ride button only while getting on or off can be done
 //   pad.dispose();                            the overlay and its listeners gone (the tour's own controls on a desktop)
 //   pause(), photo(), view()                  the keys Pause, Photo and View send: Escape (the pause menu), P (the photo
 //                                             mode, features/post), V (camera.ts switches the view, not while paused)
@@ -24,13 +25,13 @@ const press = (key: string, code: string) => {
 };
 export const pause = () => press("Escape", "Escape"), photo = () => press("p", "KeyP"), view = () => press("v", "KeyV");
 
-const HELD = ["jump", "act", "slap", "dive", "crawl", "flash"] as const;
+const HELD = ["jump", "act", "slap", "dive", "crawl", "flash", "ride"] as const;
 
 export function touchControls(game: Game) {
   const canvas = game.stage.canvas, camera = game.player.camera;
   const overlay = new Overlay(game.stage,"touch-controls",false,8);
   const listening = new AbortController(), signal = listening.signal;
-  const held = { jump: false, act: false, slap: false, dive: false, crawl: false, flash: false }, tapped = { ...held };
+  const held = { jump: false, act: false, slap: false, dive: false, crawl: false, flash: false, ride: false }, tapped = { ...held };
   const release = () => {
     for (const k of HELD) held[k] = tapped[k] = false;
     for (const button of thumbs) button.panel.background = BUTTON_BACK;
@@ -38,13 +39,16 @@ export function touchControls(game: Game) {
   let thumbs: ReturnType<Overlay["button"]>[] = [];
   let stickId = -1, ox = 0, oy = 0, move = { x: 0, y: 0, run: 0 }, running = false;
   let base: ReturnType<Overlay["rect"]>, knob: typeof base, run: ReturnType<Overlay["button"]>, light: typeof run | undefined;
-  let lanternOut = false;
-  const showLight = () => {
-    if (!light) return;
-    light.panel.isVisible = light.caption.isVisible = lanternOut;
-    light.element.hidden = !lanternOut;
-    if (!lanternOut) { held.flash = tapped.flash = false; light.panel.background = BUTTON_BACK; }
+  let lanternOut = false, rideCan = false, rideButton: typeof run | undefined;
+  /** A button shown only while it can be used: hidden it holds nothing down. */
+  const shownWhile = (button: typeof run | undefined, on: boolean, key: "flash" | "ride") => {
+    if (!button) return;
+    button.panel.isVisible = button.caption.isVisible = on;
+    button.element.hidden = !on;
+    if (!on) { held[key] = tapped[key] = false; button.panel.background = BUTTON_BACK; }
   };
+  const showRide = () => shownWhile(rideButton, rideCan, "ride");
+  const showLight = () => shownWhile(light, lanternOut, "flash");
   function place(x: number, y: number, kx = 0, ky = 0) {
     overlay.move(base,box(x-56,y-56,112,112));
     overlay.move(knob,box(x+kx-20,y+ky-20,40,40));
@@ -80,9 +84,11 @@ export function touchControls(game: Game) {
     // Above Light's place, always there: clear of Jump under a resting thumb, and the night does not move it. It rises
     // above the thumbs' box (hud/style.ts) in a column the HUD's bottom centre already keeps clear of.
     const crawl = overlay.button("crawl","Crawl",box(w-206,h-185,50,50),() => {});
-    showLight();
-    thumbs = [jump,act,slap,dive,crawl,light];
-    for (const [key,button] of [["jump",jump],["act",act],["slap",slap],["dive",dive],["crawl",crawl],["flash",light]] as const) {
+    // Above Slap, beside Crawl: shown only while the beaver can get on or off its Motorbike (src/features/motorbike).
+    rideButton = overlay.button("ride","Ride",box(w-148,h-200,50,50),() => {});
+    showLight(); showRide();
+    thumbs = [jump,act,slap,dive,crawl,light,rideButton];
+    for (const [key,button] of [["jump",jump],["act",act],["slap",slap],["dive",dive],["crawl",crawl],["flash",light],["ride",rideButton]] as const) {
       button.panel.cornerRadius = 40;
       button.element.onpointerdown = e => {
         e.preventDefault();
@@ -156,7 +162,7 @@ export function touchControls(game: Game) {
   // The phone's keyboard pans the page to show the name or chat field; when it closes, back to the top.
   visualViewport?.addEventListener("resize", () => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); }, { signal });
 
-  const source: Source & { show(on: boolean): void; light(out: boolean): void; dispose(): void } = {
+  const source: Source & { show(on: boolean): void; light(out: boolean): void; ride(can: boolean): void; dispose(): void } = {
     read(into: Input): Input {
       into.move.x = move.x; into.move.y = move.y;
       into.run = running ? 1 : move.run;
@@ -166,6 +172,7 @@ export function touchControls(game: Game) {
       into.dive = held.dive || tapped.dive;
       into.crawl = held.crawl || tapped.crawl;
       into.flash = held.flash || tapped.flash;
+      into.ride = held.ride || tapped.ride;
       for (const k of HELD) tapped[k] = false;
       return into;
     },
@@ -173,6 +180,11 @@ export function touchControls(game: Game) {
       if (out === lanternOut) return;
       lanternOut = out;
       showLight();
+    },
+    ride(can: boolean) {
+      if (can === rideCan) return;
+      rideCan = can;
+      showRide();
     },
     show(on: boolean) {
       if (on === visible) return;

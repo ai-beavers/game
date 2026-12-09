@@ -1,8 +1,9 @@
 // Another player's beaver: a real beaver (loadBeaver) with its own animator, moved smoothly between the updates
 // its player sends, so it walks, runs, jumps, swims, sits, crawls, carries, gnaws and slaps its tail as it does on its own screen; at night
-// it carries a lantern, dark when its player switched it off (src/features/lantern/remote.ts).
+// it carries a lantern, dark when its player switched it off (src/features/lantern/remote.ts); on its Motorbike it
+// sits astride one (Motion.bike, src/features/motorbike/look.ts), gone again when it gets off.
 //
-//   const remote = createRemote(stage, id, name, lanterns);    starts loading the beaver; updates before it is ready are kept
+//   const remote = createRemote(stage, id, name, lanterns, bikes);    starts loading the beaver; updates before it is ready are kept
 //   remote.receive(state, now);                      on every "state" message
 //   remote.update(dt);                               once a frame
 //   remote.dispose();
@@ -18,6 +19,7 @@ import { remoteBody } from "./remote-body.ts";
 import { newMotion, slapHits } from "../../player/state.ts";
 import type { Game } from "../../game.ts";
 import type { RemoteLanterns } from "../lantern/remote.ts";
+import type { Motorbikes } from "../motorbike/look.ts";
 import { unpackMotion } from "./protocol.ts";
 import { doing as doingOf } from "./tags.ts";
 import { DELAY, Track } from "./track.ts";
@@ -30,7 +32,7 @@ const STEPS = [3, 9, 11, 14, 15].map((i) => i + MOTION_AT), FOLLOWS = { [10 + MO
 const LIFT = HEIGHT / 2 + 0.02; // feet to the capsule's middle, with the player's gap to the ground
 const CLOCK = 13, HOLD = 1500; // the Motion's time in the packed list; ms a short action (a build) stays on its tag
 
-export function createRemote(stage: Stage, id: number, name: string, lanterns: RemoteLanterns) {
+export function createRemote(stage: Stage, id: number, name: string, lanterns: RemoteLanterns, bikes?: Motorbikes) {
   const node = new TransformNode("net-remote", stage.scene);
   node.setEnabled(false);
   const track = new Track({ angles: [FACING], steps: STEPS, follows: FOLLOWS }), animator = createAnimator(), motion = newMotion();
@@ -38,7 +40,7 @@ export function createRemote(stage: Stage, id: number, name: string, lanterns: R
   let before = { ...motion };
   let lantern: ReturnType<RemoteLanterns["carry"]> | undefined;
   let beaver: Beaver | undefined, disposed = false, carry = -1;
-  const capsule = remoteBody(stage.physics, stage.scene);
+  const capsule = remoteBody(stage.physics, stage.scene), bike = bikes?.under(node);
   let clock = -1, ticked = performance.now(), doing = "", since = 0;
   const ready = loadBeaver(stage.scene).then((b) => {
     if (disposed) { b.root.dispose(false, true); return undefined; }
@@ -73,6 +75,7 @@ export function createRemote(stage: Stage, id: number, name: string, lanterns: R
       capsule.at({ x: sample[0]!, y: sample[1]! + LIFT, z: sample[2]! });
       for (let i = MOTION_AT; i < sample.length; i++) motionValues[i - MOTION_AT] = sample[i]!;
       unpackMotion(motionValues, motion);
+      bike?.update(motion); // its Motorbike under it while it rides one, also before its beaver is loaded
       // Its tail slap is heard and seen here too: sound, splash and animals listen to the same event as for our own.
       if (slapHits(before, motion)) (window as { game?: Game }).game?.events.emit("tailSlap", { place: node.position.clone(), water: motion.swimming >= 0.5, remote: true });
       before = { ...motion };
@@ -92,6 +95,7 @@ export function createRemote(stage: Stage, id: number, name: string, lanterns: R
     dispose() {
       disposed = true;
       lantern?.dispose();
+      bike?.dispose();
       capsule.dispose();
       node.dispose(false, true);
     },

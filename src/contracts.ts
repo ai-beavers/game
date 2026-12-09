@@ -140,6 +140,11 @@ export interface Motion {
    *  walk, bound or run cycle whatever the speed. The local player's Motion tells it on a land ride
    *  (src/features/hoverboard); it travels to other players, the board itself does not. Left out: no glide. */
   glide?: boolean;
+  /** Sits astride a Motorbike: on the seat, the paws forward on the handlebars, the feet on the pegs, the upper body
+   *  leaning into a turn; no walk, bound or run cycle whatever the speed. The local player's Motion tells it on its
+   *  Motorbike's land ride (src/features/motorbike); it travels to other players, who draw a Motorbike under that
+   *  beaver while it is there. Left out: not on a Motorbike. */
+  bike?: boolean;
   /** A Stare (GLOSSARY.md): the head turned to look along yaw and pitch, rad relative to the body (yaw 0 ahead, positive
    *  to its left; pitch positive up), by weight 0 … 1, unblinking and cocked a little to one side. The stare feature
    *  writes it into the local player's Motion each frame, so the eyes follow a moving camera. Left out: no stare

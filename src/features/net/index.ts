@@ -42,6 +42,7 @@ import {
   INFO_PATH, packMotion, PATH, replay, sameWorld, SEND_RATE, shouldReload, stickId, TOUR_WORLD, type ClientMessage, type Place, type ServerMessage,
 } from "./protocol.ts";
 import { remoteLanterns } from "../lantern/remote.ts";
+import { motorbikes } from "../motorbike/look.ts";
 import { VOICE_RATE } from "../old-beaver/rules.ts";
 import { createRemote, type Remote } from "./remote.ts";
 import { createThings } from "./things.ts";
@@ -142,10 +143,10 @@ export const create: CreateFeature = (game) => {
   }
 
   // ---- other players ----
-  const lanterns = remoteLanterns(game);
+  const lanterns = remoteLanterns(game), bikes = motorbikes(stage.scene, game.world.heightAt);
   const addRemote = (id: number, name: string) => {
     if (remotes.has(id) || id === me) return;
-    const remote = Object.assign(createRemote(stage, id, name, lanterns), { holding: -1 });
+    const remote = Object.assign(createRemote(stage, id, name, lanterns, bikes), { holding: -1 });
     remotes.set(id, remote);
     ui.tag(id, name, remote.node);
   };

@@ -114,7 +114,7 @@ export function stepDive(s: Dive, dt: number, held: boolean, afloat: boolean, un
 export type Low = "none" | "sit" | "crawl";
 /** m/s: a crawl goes at about half the walking speed, and never runs. */
 export const CRAWL_SPEED = WALK_SPEED / 2;
-/** riding: on a ride (Player.ride), and which: "water" sits in the canoe, "land" stands on the Hoverboard. */
+/** riding: on a ride (Player.ride), and which: "water" sits in the canoe, "land" stands on the Hoverboard or sits astride the Motorbike. */
 export interface LowFacts { grounded: boolean; afloat: boolean; moving: boolean; acting: boolean; jumping: boolean; riding?: "water" | "land" }
 
 /** Once per step. sit: the dive key held; crawl: Y held. Sit holds only standing still (moving, it walks); crawl
@@ -123,7 +123,7 @@ export interface LowFacts { grounded: boolean; afloat: boolean; moving: boolean;
  *  speed, no running. */
 export function stepLow(sit: boolean, crawl: boolean, f: LowFacts): { low: Low; slow: boolean } {
   if (f.riding === "water") return { low: "sit", slow: false }; // in the canoe it sits, keys or not
-  if (f.riding === "land") return { low: "none", slow: false }; // on the Hoverboard it stands, keys or not
+  if (f.riding === "land") return { low: "none", slow: false }; // on the Hoverboard it stands, on the Motorbike its pose is Motion.bike: keys or not
   const low: Low = !f.grounded || f.afloat || f.acting || f.jumping ? "none" : crawl ? "crawl" : sit && !f.moving ? "sit" : "none";
   return { low, slow: low === "crawl" };
 }
@@ -136,8 +136,11 @@ export const SWIM_SPEED = 0.5;
 export const RIDE_SPEED = WALK_SPEED * 1.25; // m/s
 /** m/s the Hoverboard (src/features/hoverboard) glides over the land at: twice the running speed, whatever the Class. */
 export const BOARD_SPEED = 2 * RUN_SPEED;
-/** The input with what does nothing on a ride taken out (the canoe, the Hoverboard): it moves (steers) and E gets it
- *  off. The same keys for both. */
+/** m/s the Motorbike (src/features/motorbike) rides over the land at: two and a half times the running speed, faster
+ *  than the Hoverboard, whatever the Class, Outfit or Level. */
+export const MOTORBIKE_SPEED = 2.5 * RUN_SPEED;
+/** The input with what does nothing on a ride taken out (the canoe, the Hoverboard, the Motorbike): it moves (steers);
+ *  E gets it off the canoe and the Hoverboard, the ride input off the Motorbike. The same keys for all. */
 export const rideKeys = (input: Input): Input => ({ ...input, move: { ...input.move }, run: 0, jump: false, slap: false, dive: false, crawl: false });
 
 // ---- motion ------------------------------------------------------------------------------------------------------
@@ -170,6 +173,8 @@ export interface StepFacts {
   ride?: boolean;
   /** Standing on the Hoverboard, gliding: no stride, however fast (Motion.glide). */
   glide?: boolean;
+  /** Astride a Motorbike: no stride, however fast (Motion.bike). */
+  bike?: boolean;
 }
 
 /** Fills every field of motion in place, except anger (which belongs to whoever sets it). Afloat counts as held
@@ -178,7 +183,7 @@ export function trackMotion(m: SwimMotion, dt: number, f: StepFacts): void {
   const supported = f.grounded || f.afloat, wasSupported = m.airTime === 0;
   m.time += dt;
   m.speed = f.moved / dt;
-  if (f.grounded && !f.ride && !f.glide) m.distance += f.moved;
+  if (f.grounded && !f.ride && !f.glide && !f.bike) m.distance += f.moved;
   m.turning = f.turning;
   if (supported && !wasSupported) { m.sinceLanding = 0; m.landingSpeed = Math.max(0, -m.vertical); }
   else m.sinceLanding += dt;
@@ -198,6 +203,8 @@ export function trackMotion(m: SwimMotion, dt: number, f: StepFacts): void {
   else delete m.paddle;
   if (f.glide) m.glide = true;
   else delete m.glide;
+  if (f.bike) m.bike = true;
+  else delete m.bike;
 }
 
 // ---- steering ----------------------------------------------------------------------------------------------------

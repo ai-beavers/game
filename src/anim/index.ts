@@ -20,6 +20,8 @@
 //   slap     the tail up and struck down (action "none" with a progress), over all of the above but the carry
 //   glide    on the Hoverboard (motion.glide): standing upright, the feet still whatever the speed, the arms out to
 //            balance, the upper body leaning into a turn; the lantern's left paw and the outfit as they are
+//   bike     astride the Motorbike (motion.bike): on its seat, the hips low, the feet on the pegs either side, the
+//            trunk leaning forward, the paws on the handlebars, the upper body leaning into a turn; no stride
 //   carry    the right arm holds the stick in front of the chest, over all of the above
 //   reach    the left paw over the shoulder to the backpack (motion.reachBack), over all of the above, left arm only
 //   stare    the head turned to look along motion.stare's aim, raised and cocked, over all of the above, head only
@@ -189,6 +191,23 @@ function glide(body: Body, turning: number) {
   body.turns.spine = mul(axisAngle(Y, 0.6 * roll), mul(axisAngle(Z, 0.4 * lead), body.turns.spine));
   body.turns.chest = mul(axisAngle(Y, 0.4 * roll), mul(axisAngle(Z, 0.6 * lead), body.turns.chest));
   for (const [sign, lr] of SIDES) arm(body, sign, lr, ...GLIDE_ARM);
+}
+
+/** Astride the Motorbike (src/features/motorbike/look.ts sizes it to these, from the feet: the pegs at the feet's
+ *  level), m in the body's frame (x to its left, y up, z ahead): the feet on the pegs, how far the hips sit down onto
+ *  the seat, where the paws hold the grips. */
+export const BIKE = { peg: [FOOT_X + 0.07, 0.03] as const, drop: 0.09, grip: [0.16, 0.4, 0.27] as const };
+/** Astride the Motorbike: sat down on the seat, the knees bent round the tank, the feet on the pegs, the trunk leaning
+ *  forward to the handlebars, the paws on the grips, the upper body leaning into a turn as fast as it goes. */
+function bike(body: Body, turning: number, speed: number) {
+  trunk(body, { lean: 0.35, nod: -0.2, tail_up: 0.15 });
+  const [roll, lead] = intoTurn(speed, turning);
+  body.turns.spine = mul(axisAngle(Y, 0.5 * roll), mul(axisAngle(Z, 0.4 * lead), body.turns.spine));
+  body.turns.chest = mul(axisAngle(Y, 0.3 * roll), mul(axisAngle(Z, 0.5 * lead), body.turns.chest));
+  const [x, z] = BIKE.peg;
+  plantLegs(body, { L: { at: [x, ANKLE, z], turn: footTurn(1, 0.1, 0) }, R: { at: [-x, ANKLE, z], turn: footTurn(-1, 0.1, 0) } }, BIKE.drop);
+  const placed = body.fk(), [gx, gy, gz] = BIKE.grip;
+  for (const [sign, lr] of SIDES) reachArm(body, placed, lr, [sign * gx, gy, gz], [sign, -0.4, -0.6], 0.8);
 }
 
 /** In the air: no crouch before, the body follows its vertical speed. Rising it stretches, arms up; falling the
@@ -469,7 +488,7 @@ export const createAnimator: CreateAnimator = (): Animator => {
   const offsets = [0, 0.5, 0.5, 1]; // in strides behind the left hind foot: right hind foot, left and right front paw
   let speed = 0, anger = 0, first = true, wasGrounded = true;
   const turning$ = new Ease(-Infinity, Infinity); // eased, not damped: a damped rate jumps in its first frame
-  const sit$ = new Ease(), crawl$ = new Ease(), dance$ = new Ease(), bound$ = new Ease(), air$ = new Ease(), leap$ = new Ease(), acting$ = new Ease(), swimming$ = new Ease(), carrying$ = new Ease(), flexing$ = new Ease(), diving$ = new Ease(), paddle$ = new Ease(), glide$ = new Ease();
+  const sit$ = new Ease(), crawl$ = new Ease(), dance$ = new Ease(), bound$ = new Ease(), air$ = new Ease(), leap$ = new Ease(), acting$ = new Ease(), swimming$ = new Ease(), carrying$ = new Ease(), flexing$ = new Ease(), diving$ = new Ease(), paddle$ = new Ease(), glide$ = new Ease(), bike$ = new Ease();
   const pitch$ = new Ease(-Infinity, Infinity);
   let shown: Action = "none", progress = 0, vertical = 0;
   return {
@@ -477,7 +496,8 @@ export const createAnimator: CreateAnimator = (): Animator => {
       dt = clamp(dt, 0, 0.1);
       const set = (from: number, to: number, seconds: number) => (first ? to : damp(from, to, seconds, dt));
       // gliding it stands on the board however fast it goes: the feet keep no pace (others' beavers too: glide travels)
-      speed = set(speed, m.glide ? 0 : m.speed, 0.08);
+      // astride the Motorbike likewise: it sits (others' beavers too: bike travels)
+      speed = set(speed, m.glide || m.bike ? 0 : m.speed, 0.08);
       anger = set(anger, clamp(m.anger), 0.3);
       const ease = (weight: Ease, target: number, seconds: number) => (first ? (weight.value = target) : weight.to(target, seconds, dt));
       const turning = ease(turning$, m.turning, 0.25);
@@ -492,7 +512,7 @@ export const createAnimator: CreateAnimator = (): Animator => {
       if (!m.grounded) vertical = m.vertical; // after touchdown the air pose fades out as it was, not as at the top
       const acting = ease(acting$, m.action !== "none" ? 1 : 0, 0.25);
       const sitting = ease(sit$, m.low === "sit" ? 1 : 0, 0.45), crawling = ease(crawl$, m.low === "crawl" ? 1 : 0, 0.35);
-      const pivot = m.grounded && !m.glide ? m.turning : 0, stepping = speed + abs(pivot) * PIVOT;
+      const pivot = m.grounded && !m.glide && !m.bike ? m.turning : 0, stepping = speed + abs(pivot) * PIVOT;
       const g = gait(Math.min(stepping, max(speed, WALK_SPEED)), anger); // pivoting it walks, quicker, never runs
       // running it drops onto all fours and bounds; not with a stick in the paw, low, or afloat (others' beavers too)
       const bounding = ease(bound$, m.low || m.carrying ? 0 : g.run * (1 - clamp(m.swimming)), 0.4);
@@ -554,6 +574,8 @@ export const createAnimator: CreateAnimator = (): Animator => {
       if (dancing > 0.001) { dance(layer.copy(body), m.time); body.blend(layer, dancing); }
       const gliding = ease(glide$, m.glide ? 1 : 0, 0.3);
       if (gliding > 0.001) { glide(layer.copy(body), turning); body.blend(layer, gliding); }
+      const riding = ease(bike$, m.bike ? 1 : 0, 0.3);
+      if (riding > 0.001) { bike(layer.copy(body), turning, m.speed); body.blend(layer, riding); }
       const fours = max(crawling, bounding);
       if (fours > 0.001) {
         const fourOn = allFours(layer.copy(body), feet, [pawL!, pawR!], g, turning, bounding / (crawling + bounding), ...intoTurn(speed, turning));
