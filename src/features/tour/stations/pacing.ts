@@ -2,11 +2,12 @@
 // real one, and pictures keep coming at their rate meanwhile. With ?fps=24 (the stream's views, src/engine.ts run)
 // that is 24 a second, not every other one of them; uncapped as many as the display gives, here at least a few.
 import { WALK_SPEED } from "../../../contracts.ts";
+import { pictureCap } from "../../../engine.ts";
 import type { Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 const HOLD = 1.5; // s of real time W is held
-const CAPPED = new URLSearchParams(location.search).get("fps") === "24";
+const CAPPED = pictureCap() === 24;
 
 export const pacing = (kit: Kit): Station[] => {
   const { player, world, stage, walkTo, wait, until, expect, press, frame } = kit;

@@ -12,6 +12,9 @@ import { sendChanges } from "./hud-upload.ts";
 
 export const STEP = 1 / 60;
 
+/** Pictures a second the address limits drawing to: 24 with `fps=24` (the stream's views), 0 for no limit. */
+export const pictureCap = () => new URLSearchParams(location.search).get("fps") === "24" ? 24 : 0;
+
 /** The WebGL2 engine; with `engine=webgpu` in the address Babylon's WebGPU engine, a trial to be measured on a phone. */
 async function createEngine(canvas: HTMLCanvasElement): Promise<AbstractEngine> {
   if (new URLSearchParams(location.search).get("engine") === "webgpu") {
@@ -58,7 +61,7 @@ export function run(stage: Stage, fixed: (dt: number) => void, frame: (dt: numbe
   const viewer = new URLSearchParams(location.search).has("debug") ? new PhysicsViewer(stage.scene) : undefined;
   const shown = new Set<PhysicsBody>();
   // Limit only the picture: engine.maxFPS also throttles input and the tour's short waits.
-  const pictureInterval = new URLSearchParams(location.search).get("fps") === "24" ? 1000 / 24 : 0;
+  const cap = pictureCap(), pictureInterval = cap ? 1000 / cap : 0; // ms
   // A picture is due at each deadline, a picture period apart. A callback up to a quarter period early still counts, so a
   // 24 Hz display that arrives a little early or late gets every picture; advancing the deadline by one period (not to
   // the callback's time) keeps a faster display at 24 a second on average.
