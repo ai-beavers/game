@@ -3,6 +3,7 @@
 import { FRONT, STAND } from "../../bakery/place.ts";
 import { HILL } from "../../../world/terrain.ts";
 import { skip, type Kit } from "../kit.ts";
+import { STEEP_FOOT } from "../way.ts";
 import type { Station } from "../live.ts";
 
 /** What the bakery feature puts on window for tools (src/features/bakery/index.ts); only the part the tour needs. */
@@ -43,7 +44,7 @@ export const baking = (kit: Kit): Station[] => {
     // oven round the hill (tour/way.ts), not straight up the slope, where it stuck ("Bake a loaf", in a kept world).
     ["Carry a stick round the hill", async () => {
       if (live) return skip("only in a test: a walk for the tour's own way");
-      const foot = { x: -10.7, z: -5.4 }; // where such a stick lay
+      const foot = STEEP_FOOT; // where such a stick lay
       expect(Math.hypot(foot.x - HILL.x, foot.z - HILL.z) < HILL.steep, "the place at the hill's foot is not on its steep side");
       await walkTo(foot.x, foot.z, { near: 0.4, limit: 60 });
       const front = { x: STAND.x + FRONT.x * 1.4, z: STAND.z + FRONT.z * 1.4 };

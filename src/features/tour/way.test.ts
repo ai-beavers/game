@@ -1,10 +1,10 @@
+// Tests for the tour's way round the hill (way.ts) on the real terrain. Run: bun test src/features/tour/way.test.ts
 import { expect, test } from "bun:test";
 import { STAND } from "../bakery/place.ts";
 import { SPAWN } from "../../world/place.ts";
 import { HILL } from "../../world/terrain.ts";
-import { aroundHill, steepest, WALKABLE } from "./way.ts";
+import { aroundHill, STEEP_FOOT as FOOT, steepest, WALKABLE } from "./way.ts";
 
-const FOOT = { x: -10.7, z: -5.4 }; // where the tour's beaver picked up a stick and then stuck on its way to the bakery
 const rise = (a: { x: number; z: number }, b: { x: number; z: number }) => steepest(a, b).rise;
 
 test("from the hill's steep side to beyond the hill, straight on would climb ground too steep to walk", () => {

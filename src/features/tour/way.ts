@@ -7,6 +7,10 @@
 //                          hill; undefined: straight on is fine (or the steep ground in the way is not the hill's)
 //   steepest(a, b)         the steepest rise on the straight way from a to b (rise over run), and where it is
 //   WALKABLE               the steepest rise the tour's beaver walks up
+//   STEEP_FOOT             a place at the foot of the hill's steep side, where a stick lay and the beaver stuck
+//
+// shortcut: only the hill is walked round; other ground too steep (the rim, the bank) is still walked straight at, as
+// before. Upgrade to a path search over the terrain when another such place keeps the beaver stuck.
 import { SLOPE } from "../../player/state.ts";
 import { heightAt, HILL, hillHeight } from "../../world/terrain.ts";
 
@@ -14,6 +18,8 @@ type XZ = { x: number; z: number };
 
 const STEP = 0.25; // m between the heights compared along a way
 export const WALKABLE = Math.tan(SLOPE) * 0.8; // rise over run: what the beaver walks up with room to spare
+/** m: where the tour's beaver picked up a stick that rolled down the steep side, and then stuck on its way to the bakery. */
+export const STEEP_FOOT: XZ = { x: -10.7, z: -5.4 };
 const RINGS = [5, 6, 7, 8.5, 10], TURNS = 36; // m from the hill's top, and points on each ring, where a detour may turn
 
 /** The steepest rise on the straight way from a to b, as rise over run, and where it is. */
