@@ -194,6 +194,10 @@ _Avoid_: skateboard, board, scooter, vehicle
 The small wooden propeller plane with an open cockpit, the beaver's size, parked on the meadow near the spawn. With empty paws the beaver climbs in, and the plane takes off by itself: once round the clearing above the treetops, never beyond the bank, and back down to the spot it left, where the beaver climbs out. The player does not steer it and cannot get out in the air. Each player has their own, and others see only their beaver flying.
 _Avoid_: airplane, aircraft, jet, glider, vehicle
 
+**Motorbike**:
+The small motorbike every beaver always has, from its first moment: it is never bought, earned or found, and it lies nowhere in the clearing. On dry land with empty paws the beaver gets on and it is there under it; the beaver sits astride it and rides over the land faster than on the Hoverboard, without tiring. It stops at the shore and never goes over water. While it rides, the beaver carries, gnaws and builds nothing. When the beaver gets off, the motorbike is gone until it next gets on. Other players see a beaver riding its motorbike.
+_Avoid_: bike, motorcycle, scooter, vehicle, Hoverboard (that is the plank by the path)
+
 **Mushroom**:
 A small red-capped mushroom growing at the foot of a tree in the clearing, which the beaver can eat. One eaten is gone until the next day's dawn. Each player has their own, and no one else sees them.
 _Avoid_: shroom, fungus, food, item

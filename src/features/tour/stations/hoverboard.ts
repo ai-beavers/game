@@ -7,15 +7,10 @@
 import { RUN_SPEED } from "../../../contracts.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
-import { landRide } from "./land-ride.ts";
+import { ALONG, landRide, OFF } from "./land-ride.ts";
 
 /** What the hoverboard feature puts on window for tools (src/features/hoverboard/index.ts); only the part the tour needs. */
 interface BoardDebug { place: { x: number; z: number; heading: number }; home: { x: number; z: number }; hover: number; riding: boolean }
-
-/** m the feet may be off the hover height over the ground: the ground's colliders are finer than heightAt. */
-export const OFF = 0.07;
-/** m of the path to glide along, at least: from end to end and back, or end to end from one beside it (pathLegs). */
-export const ALONG = 12;
 
 export const hoverboarding = (kit: Kit): Station[] => {
   const { player, world, walkTo, until, tap, expect, after, reach } = kit;

@@ -23,6 +23,10 @@ const RUN_UP = 4;
 const STEP = 0.25, DRY = 0.02, BACK = 0.5;
 /** m short of the spot the ride at the pond starts from, along the way there, that counts as there. */
 const THERE = 0.4;
+/** m the feet may be off the ride's height over the ground: the ground's colliders are finer than heightAt. */
+export const OFF = 0.07;
+/** m of the path to ride along, at least: from end to end and back, or end to end from one beside it (pathLegs). */
+export const ALONG = 12;
 
 /** What a ride measured: m along the path, m/s at most, the feet's least and most height over the ground and where it
  *  was lowest; whether it went into the water before the pond's leg. */
@@ -111,5 +115,5 @@ export const landRide = (kit: Kit, name: string) => {
     expect(world.heightAt(ahead.x, ahead.z) < level(), `stopped at ${player.feet.x.toFixed(1)}, ${player.feet.z.toFixed(1)}, not at the shore`);
   };
 
-  return { pathLegs, ride, atShore };
+  return { ride, atShore };
 };

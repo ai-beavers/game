@@ -139,8 +139,8 @@ export const BOARD_SPEED = 2 * RUN_SPEED;
 /** m/s the Motorbike (src/features/motorbike) rides over the land at: two and a half times the running speed, faster
  *  than the Hoverboard, whatever the Class, Outfit or Level. */
 export const MOTORBIKE_SPEED = 2.5 * RUN_SPEED;
-/** The input with what does nothing on a ride taken out (the canoe, the Hoverboard): it moves (steers) and E gets it
- *  off. The same keys for both. */
+/** The input with what does nothing on a ride taken out (the canoe, the Hoverboard, the Motorbike): it moves (steers);
+ *  E gets it off the canoe and the Hoverboard, the ride input off the Motorbike. The same keys for all. */
 export const rideKeys = (input: Input): Input => ({ ...input, move: { ...input.move }, run: 0, jump: false, slap: false, dive: false, crawl: false });
 
 // ---- motion ------------------------------------------------------------------------------------------------------

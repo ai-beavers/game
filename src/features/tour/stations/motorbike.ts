@@ -7,8 +7,7 @@
 import { BOARD_SPEED } from "../../../player/state.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
-import { ALONG, OFF } from "./hoverboard.ts";
-import { landRide } from "./land-ride.ts";
+import { ALONG, landRide, OFF } from "./land-ride.ts";
 
 /** What the motorbike feature puts on window for tools (src/features/motorbike/index.ts); only the part the tour needs. */
 interface BikeDebug { riding: boolean; speed: number; seat: number }
