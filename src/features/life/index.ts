@@ -18,7 +18,9 @@ import { hex } from "../../world/color.ts";
 //   (await create(game)).animals      the animals' state; see brain.ts for what each holds
 //   window.life                       the same, `elephant` (his state), and `heard`: the calls to sound
 //                                     (src/features/audio plays them)
-//   events: startled { place, count } after a tail slap; trumpet { place } when the Canoe elephant trumpets
+//                                     `touches`: how many deer this beaver touched in a stalk
+//   events: startled { place, count } after a tail slap; trumpet { place } when the Canoe elephant trumpets;
+//           deerTouched { place } when the beaver crept up on a deer in a crawl and touched it (a stalk)
 //
 // How they decide lives in brain.ts (pure, tested), what they look like in shapes.ts. Here the two meet: once per
 // picture the brains step (not while stage.paused) and every animal's place and pose is written into one
@@ -168,15 +170,15 @@ export const create = ((game) => {
   });
 
   const splashes: Splash[] = [], ringAge: number[] = Array(RINGS).fill(1), ringAt: Splash[] = Array.from({ length: RINGS }, () => ({ x: 0, z: 0, size: 0 }));
-  const threat: Threat = { x: 0, y: 0, z: 0, speed: 0, swimming: false };
-  let time = 0, nearPond = false, onBed = false;
+  const threat: Threat = { x: 0, y: 0, z: 0, speed: 0, swimming: false, crawling: false };
+  let time = 0, touches = 0, nearPond = false, onBed = false;
   // The calls to sound, newest last (src/features/audio takes them); a few at most, should no one take them.
   type Call = "owl" | "deer" | "trumpet";
   const heard: { name: Call; x: number; y: number; z: number }[] = [], call = (name: Call, at: { x: number; y: number; z: number }) => {
     heard.push({ name, x: at.x, y: at.y, z: at.z });
     if (heard.length > 4) heard.shift();
   };
-  Object.assign(window, { life: { get animals() { return animals; }, get elephant() { return animals.elephant; },
+  Object.assign(window, { life: { get animals() { return animals; }, get elephant() { return animals.elephant; }, get touches() { return touches; },
     /** Where the Canoe elephant's canoe is drawn: its middle (y: at the water line) and heading. */
     get elephantCanoe() { return { x: elephantHull.position.x, y: elephantHull.position.y, z: elephantHull.position.z, heading: elephantHull.rotation.y }; }, heard } });
   const towards = new Vector3();
@@ -207,7 +209,8 @@ export const create = ((game) => {
       if (!stage.paused) {
         const at = player.node.position, speed = Math.hypot(player.velocity.x, player.velocity.z);
         // Faster than any beaver runs: a teleport (the tour hops), not a charge.
-        Object.assign(threat, { x: at.x, y: at.y, z: at.z, speed: speed > 5 ? 0 : speed, swimming: player.motion.swimming > 0.5 });
+        Object.assign(threat, { x: at.x, y: at.y, z: at.z, speed: speed > 5 ? 0 : speed, swimming: player.motion.swimming > 0.5,
+          crawling: player.motion.low === "crawl" });
         // The basin's animals only with a player near the pond; the small things on its bed only when someone looks
         // at it from under the water.
         nearPond = Math.hypot(at.x - POND.x, at.z - POND.z) < POND.radius + NEAR_POND;
@@ -254,7 +257,13 @@ export const create = ((game) => {
     const sky = game.sky, height = Math.asin(sunAt(sky?.hour ?? 16, towards).y) * 180 / Math.PI;
     const deerOut = deerHours(height), { deer, owl } = animals;
     if (deerOut || deer.some((d) => d.state !== "away")) {
+      const before = deer.map((d) => d.touched);
       stepDeer(deer, land, trunks, shore, threat, { out: deerOut, rain: (sky?.rain ?? 0) > 0.35 }, dt, random);
+      deer.forEach((d, i) => {
+        if (d.touched === before[i]) return;
+        touches++;
+        events.emit("deerTouched", { place: new Vector3(d.x, d.y + DEER_SIZE * 0.75, d.z) });
+      });
       // A bark as the first bounds off (from the beaver or a tail slap), not one per deer.
       const first = deer.find((d) => d.state === "flee");
       if (first && !fleeing) call("deer", first);
