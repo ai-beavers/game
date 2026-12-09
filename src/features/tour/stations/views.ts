@@ -6,10 +6,11 @@ import type { Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 export const views = (kit: Kit): Station[] => {
-  const { player, stage, beaver, wait, frame, press, key, expect } = kit;
+  const { player, stage, beaver, wait, frame, paint, press, key, expect } = kit;
   const head = beaver.eyes.parent as TransformNode;
   const fromHead = () => Vector3.Distance(stage.camera.position, head.getAbsolutePosition());
-  /** Whether the last picture drew any of the player's own beaver (its body, hat, backpack). */
+  /** Whether the last picture drew any of the player's own beaver (its body, hat, backpack). Read after paint(): a
+   *  frame of the world may pass without a picture (?fps=24), and the one before V still shows the beaver. */
   const drawn = () => {
     const own = new Set(beaver.root.getChildMeshes());
     const active = stage.scene.getActiveMeshes();
@@ -20,7 +21,7 @@ export const views = (kit: Kit): Station[] => {
     ["First person", async () => {
       try {
         key("KeyV");
-        await frame(); await frame();
+        await frame(); await paint();
         expect(fromHead() < 0.2, `V pressed, the camera is ${fromHead().toFixed(2)} m from the beaver's head`);
         expect(!drawn(), "V pressed, the player's own beaver is still drawn");
         const from = player.feet.clone(), look = stage.camera.getTarget().subtract(stage.camera.position);
@@ -32,7 +33,7 @@ export const views = (kit: Kit): Station[] => {
         expect(along > 0.8, `W held, the beaver went ${Math.acos(Math.min(1, along)).toFixed(2)} rad off the way the eyes look`);
         await wait(0.5);
         key("KeyV");
-        await wait(0.5);
+        await wait(0.5); await paint();
         expect(fromHead() >= 1.5, `V pressed again, the camera is ${fromHead().toFixed(2)} m from the beaver's head`);
         expect(drawn(), "V pressed again, the player's own beaver is not drawn");
       } finally { if (player.camera.view === "first-person") key("KeyV"); }
