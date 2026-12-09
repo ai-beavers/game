@@ -35,6 +35,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { STEP } from "../../engine.ts";
 import type { CreateFeature } from "../../game.ts";
 import { HEIGHT, RADIUS } from "../../player/index.ts";
+import { coatOf, wear } from "../../beaver/coat.ts";
 import { buildOf, start } from "../build/index.ts";
 import type { BuildChange } from "../build/rules.ts";
 import { askName } from "./name.ts";
@@ -100,6 +101,8 @@ export const create: CreateFeature = (game) => {
   addEventListener("pagehide", keepPlace);
   const reload = () => { keepPlace(); location.reload(); };
 
+  // The beaver's coat comes from the name the server knows it by; until there is one, today's chestnut.
+  wear(game.beaver, coatOf(""));
   if (!info) return {};
   const built = buildOf(stage.scene)?.state, building = !!built; // the build feature runs (it is made before this one)
   const things = createThings(game, built);
@@ -107,12 +110,14 @@ export const create: CreateFeature = (game) => {
   let socket: WebSocket | undefined, me = -1, host = -1, tries = 0, connected = false, askingName = false, named = "";
   let carried = -1, pushing: [number, number, number, number] | undefined, sendAll = true, sinceFull = 0, time = 0;
   let known = ""; // the name the server knows this player by (its Top-ten row): the one sent, or as it changed it
+  /** The server knows this player by another name: so does its coat. */
+  const know = (name: string) => { if (name !== known) wear(game.beaver, coatOf(name)); known = name; };
   let address = info.addresses[0] ?? location.href, full = ""; // full: what the server said when it had no room
   const pending: BuildChange[] = []; // made here and not yet sent: at once, or while not connected on the next welcome
 
   const send = (m: ClientMessage) => {
     if (!connected || socket?.readyState !== WebSocket.OPEN) return;
-    if (m.t === "name") known = m.name;
+    if (m.t === "name") know(m.name);
     socket.send(JSON.stringify(m));
   };
   /** Changes made in one go (a tree's last bite, its fall and its rest) leave as one message. */
@@ -224,7 +229,7 @@ export const create: CreateFeature = (game) => {
       case "join": addRemote(m.id, m.name); ui.line(`${m.name} joined`); return;
       case "leave": { const name = nameOf(m.id); removeRemote(m.id); ui.line(`${name} left`); return; }
       case "name": {
-        if (m.id === me) { ui.me(m.name); known = m.name; return; } // someone else had the name: the server added a number
+        if (m.id === me) { ui.me(m.name); know(m.name); return; } // someone else had the name: the server added a number
         const r = remotes.get(m.id);
         if (r && r.name !== m.name) { ui.line(`${r.name} is now ${m.name}`); r.name = m.name; ui.rename(m.id, m.name); }
         return;
@@ -266,7 +271,7 @@ export const create: CreateFeature = (game) => {
     const ws = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${PATH}?${WORLD}`);
     ws.binaryType = "arraybuffer"; // the one binary message: a piece of the Old Beaver's voice
     ws.onopen = () => {
-      named = known = settings.values.name;
+      know(named = settings.values.name);
       ws.send(JSON.stringify({ t: "hello", name: named, ...(shared.epoch ? { epoch: shared.epoch, have: shared.have } : {}) } satisfies ClientMessage));
     };
     ws.onmessage = (e) => {

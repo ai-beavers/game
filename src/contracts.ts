@@ -49,6 +49,12 @@ export const DEFAULT_LOOK: Look = { shirt: [1, 1, 1], hat: [0.075, 0.062, 0.058]
 /** The shirt's cream as printed, which the look's shirt colour tints: warm, to sit with the chestnut coat. */
 export const SHIRT_CREAM = "#f1e8d6";
 
+/** A coat's hair: length and thickness (hairs along and across, and each strand's width) times today's, and guard
+ *  hairs over a shorter under-fur (0 none … 1). A player's from its name (src/beaver/coat.ts); NO_HAIR for the named
+ *  beavers. */
+export interface Hair { length: number; thickness: number; guard: number }
+export const NO_HAIR: Hair = { length: 1, thickness: 1, guard: 0 };
+
 export interface Beaver {
   /** Move, turn or parent this. Feet on its y = 0, facing its +z. It throws and takes shadows by itself (its
    *  shape once, without the fur's many layers). */
@@ -71,8 +77,12 @@ export interface Beaver {
   hat: boolean;
   /** The colours of its shirt and hat, as one look (an Outfit, src/features/shop). Read: a copy of what it wears. */
   look: Look;
-  /** The colour of its calm coat, linear RGB (anger reddens it from there). */
+  /** The colour of its calm coat, linear RGB (anger reddens it from there). A player's comes from its name
+   *  (src/beaver/coat.ts); the named beavers set their own. */
   coat: RGB;
+  /** How its coat grows, over the body regions the coat shader works out (longest and darkest on the back, paler,
+   *  shorter and denser on the belly, sleek on the head and paws). Read: a copy. */
+  hair: Hair;
   /** 0 … 1: grey with age on the muzzle, the face and the pale markings (the Old Beaver); 0 for every player. */
   grey: number;
   /** Puts every bone where the pose says; bones left out go to rest. */

@@ -22,7 +22,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
 import { createCoat } from "./fur.ts";
 import beaverGlb from "../../assets/beaver.glb" with { type: "file" };
 import logoPng from "../../assets/logo.png" with { type: "file" };
-import { BONES, DEFAULT_LOOK, SHIRT_CREAM, type LoadBeaver, type Look, type RGB } from "../contracts.ts";
+import { BONES, DEFAULT_LOOK, SHIRT_CREAM, type Hair, type LoadBeaver, type Look, type RGB } from "../contracts.ts";
 
 async function shirtTexture(scene: Scene) {
   const canvas = document.createElement("canvas");
@@ -416,6 +416,12 @@ export const loadBeaver: LoadBeaver = async (scene) => {
     set coat(c) {
       calm.set(...c);
       Color3.LerpToRef(calm, red, anger, material.albedoColor);
+    },
+    get hair(): Hair { return { length: fur.coat.length, thickness: fur.coat.thickness, guard: fur.coat.guard }; },
+    set hair(h) {
+      fur.coat.length = h.length;
+      fur.coat.thickness = h.thickness;
+      fur.coat.guard = h.guard;
     },
     get grey() { return fur.coat.grey; },
     set grey(value) { fur.coat.grey = Math.min(1, Math.max(0, value)); },
