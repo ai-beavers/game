@@ -28,8 +28,9 @@ export interface SkyState extends Omit<Clock, "step"> {
 const WHITE = Color3.White();
 const DAY_HORIZON = new Color3(0.76, 0.86, 0.92), DUSK = new Color3(0.86, 0.46, 0.26);
 const NIGHT = new Color3(0.054, 0.079, 0.155), GREY = new Color3(0.53, 0.59, 0.65), MOONLIT = new Color3(0.46, 0.58, 0.95);
-/** The clear sky's own light, which is all a shadow gets, and the air between the eye and a low sun. */
+/** The snowflakes' colour by day. */
 const FLAKE = new Color3(0.9, 0.92, 0.95);
+/** The clear sky's own light, which is all a shadow gets, and the air between the eye and a low sun. */
 const BLUE = new Color3(0.72, 0.87, 1.12), SUNLIT_AIR = new Color3(1, 0.84, 0.56);
 /** How much of BLUE the sky's light has at noon, and how much more in the golden hour, against the warm sun. */
 const NOON_BLUE = 0.3, GOLDEN_BLUE = 0.45;
@@ -59,7 +60,9 @@ export const create: CreateFeature = game => {
   const cover = ground instanceof StandardMaterial ? coverGround(ground) : null, blades = coverOf(scene);
   const flake = new Color3();
   const horizon = new Color3(), wind = new Vector2(), drift = new Vector2(), ahead = new Vector3();
-  scene.onDisposeObservable.add(game.settings.on(({quality}) => dome.quality(quality)));
+  // settings.quality: low draws half the flakes (each of 2200 is a quad blended over the picture).
+  let flakes = 1;
+  scene.onDisposeObservable.add(game.settings.on(({quality}) => { dome.quality(quality); flakes = quality === "low" ? 0.5 : 1; }));
   scene.fogMode = Scene.FOGMODE_EXP2;
   const grade = scene.imageProcessingConfiguration, curves = new ColorCurves();
   curves.shadowsHue = curves.midtonesHue = 228;
@@ -113,7 +116,7 @@ export const create: CreateFeature = game => {
     // The flakes in the light of the hour: near white by day, the moon's dim blue by night.
     Color3.LerpToRef(FLAKE, MOONLIT, day.night, flake);
     flake.scaleInPlace(1 - 0.72 * day.night);
-    snow(time, weather.snow, wind, (scene.activeCamera ?? game.stage.camera).position, water?.level ?? game.world.waterLevel, flake);
+    snow(time, weather.snow * flakes, wind, (scene.activeCamera ?? game.stage.camera).position, water?.level ?? game.world.waterLevel, flake);
     mist(time, Math.min(1, day.mist + fog * 0.45), game.world.waterLevel, horizon);
     fireflies(time, day.dark * (1 - weather.rain) * (1 - weather.snow) * (1 - fog * 0.7), game.world.waterLevel);
     Object.assign(state, { dark: day.dark, golden, weather: weather.kind, clouds, fog, rain: weather.rain, wind: weather.wind, wet, snow: weather.snow, cover: weather.cover });

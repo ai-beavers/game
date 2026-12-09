@@ -30,7 +30,7 @@ export function weight(activity: string, m: Moment): number {
   switch (activity) {
     case "Pond patrol": return NOON(hour) ? 2.5 : 1; // a swim at noon
     case "Tail slap": return m.ducks === false ? 0.2 : 1.3; // only with ducks on the pond to send off
-    case "Sky watch": return DUSK(hour) || wet ? 3 : NIGHT(hour) ? 1.5 : 0.6; // dusk and rain; at night the lantern
+    case "Sky watch": return DUSK(hour) || wet ? 3 : NIGHT(hour) ? 1.5 : 0.6; // dusk and weather; at night the lantern
     case "Dam work": return 1.6; // the long work, a few sticks a visit: it comes round often
     case "Regrowth": return 1.3;
     case "Around the clearing": return 0.7;
