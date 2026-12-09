@@ -38,6 +38,9 @@ export interface GameEvents {
   /** The Canoe elephant noticed the beaver (src/features/life): he stopped, raised his trunk and trumpeted; place is
    *  his, on the water. */
   trumpet: { place: Vector3 };
+  /** A stalk worked (src/features/life): the beaver crept up on a deer in a crawl and touched its flank; the deer
+   *  bounds off, the herd after it. place: the deer's, at its back. Only this beaver's deer. */
+  deerTouched: { place: Vector3 };
   // From the build feature (src/features/build). `tree` is the index in World.trees.
   /** One bite into a tree; progress 0 … 1 towards its fall (standing) or towards breaking it into wood (lying). */
   gnaw: { place: Vector3; tree: number; progress: number };

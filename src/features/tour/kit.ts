@@ -47,7 +47,7 @@ export class Skip extends Error {}
 export function skip(why: string): never { throw new Skip(why); }
 const fmt = (v: Vector3) => `${v.x.toFixed(1)}, ${v.z.toFixed(1)}`;
 
-const NAMES = ["footstep", "jump", "land", "bounce", "enterWater", "leaveWater", "pickup", "treeFalls", "treeLands", "treeSplits", "stickPlaced", "damFinished", "tailSlap", "startled", "trumpet", "goodTraded", "coinsChanged", "canoeIn", "canoeOut", "boardOn", "boardOff", "flightStart", "flightEnd", "raceStart", "buoyPassed", "lap", "raceFinish", "raceAbandon", "cyclopsRise", "cyclopsBlink", "cyclopsSink", "flagLit", "flagBurnt", "droppingLeft", "droppingsWashed"] as const;
+const NAMES = ["footstep", "jump", "land", "bounce", "enterWater", "leaveWater", "pickup", "treeFalls", "treeLands", "treeSplits", "stickPlaced", "damFinished", "tailSlap", "startled", "trumpet", "deerTouched", "goodTraded", "coinsChanged", "canoeIn", "canoeOut", "boardOn", "boardOff", "flightStart", "flightEnd", "raceStart", "buoyPassed", "lap", "raceFinish", "raceAbandon", "cyclopsRise", "cyclopsBlink", "cyclopsSink", "flagLit", "flagBurnt", "droppingLeft", "droppingsWashed"] as const;
 export type EventName = (typeof NAMES)[number];
 
 /** The tour's helpers: everything a station needs besides the game's own modules. */
