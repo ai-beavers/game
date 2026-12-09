@@ -23,7 +23,9 @@ export interface Land {
 }
 
 /** The beaver, as the animals see it. */
-export interface Threat { x: number; y: number; z: number; speed: number; swimming: boolean }
+/** The beaver as the animals know it: where, how fast (m/s on the ground), swimming; crawling: low on all fours on
+ *  land (the deer let it come close, see stepDeer). */
+export interface Threat { x: number; y: number; z: number; speed: number; swimming: boolean; crawling?: boolean }
 
 export interface Splash { x: number; z: number; size: number }
 
@@ -542,12 +544,18 @@ export interface Deer {
   ears: [number, number]; earT: number; tail: number;
   /** Has been down to the water this time out. */
   drank: boolean;
+  /** Times a crawling beaver crept up and touched it (a stalk): the feature tells each new one. */
+  touched: number;
 }
 
 const WALK = 0.9, BOUND = 5.5; // m/s
 const DEER_ALERT = 10, DEER_NEAR = 5.5, DEER_RUN = 13; // m: heads up; too close; a beaver running at them
 const HERD_ALARM = 1.3; // a fleeing deer alarms the others this many times the clearing's radius away: one drinking at the pond too
 const DEER_HEAR = 1.8; // a tail slap carries for a deer this many times the clearing's radius: across it
+// A stalk: a crawling beaver may come up to DEER_TOUCH m (then it touches the flank); it is seen only when the deer
+// lifts its head to look round, and it gives itself away moving faster than CREEP_MOVE m/s while the deer, that
+// alert, watches it. The alert grows slower at a crawling beaver than at a standing one: a moment to freeze in.
+const DEER_TOUCH = 1.2, CREEP_MOVE = 0.12, SEEN = 0.75, NOTICE_CRAWL = 1.6;
 /** Radii from the middle: they graze at the meadow's rim, wait under the trees in rain, vanish into the forest. */
 const graze = (land: Land) => [land.rim - 3.5, land.rim - 0.5] as const;
 const SHELTER = 4, COVER = 8; // m beyond the rim
@@ -592,7 +600,7 @@ export function makeDeer(land: Land, count: number, random: Random): Deer[] {
     return {
       ...at, y: land.heightAt(at.x, at.z), heading: home + Math.PI, speed: 0, state: "away", then: "graze", goal: at, home,
       t: 1 + i * 2.5 + random() * 3, left: 0, alert: 0, watched: 0, alarm: Infinity, phase: random() * TAU, stride: 0, bound: 0, air: 0,
-      head: 0, headWant: 0, look: 0, ears: [0, 0], earT: random() * 3, tail: 0, drank: false,
+      head: 0, headWant: 0, look: 0, ears: [0, 0], earT: random() * 3, tail: 0, drank: false, touched: 0,
     };
   });
 }
@@ -626,10 +634,15 @@ export function stepDeer(herd: Deer[], land: Land, trunks: Spot[], shore: Perch[
       if (hours.rain) walkTo(d, ring(d.home, land.rim + SHELTER), "shelter");
       else walkTo(d, grazeSpot(land, trunks, herd, d, threat, random), "graze");
     }
-    const dist = far(threat, d.x, d.z), fleeing = d.state === "flee";
+    const dist = far(threat, d.x, d.z), fleeing = d.state === "flee", crawl = !!threat.crawling;
+    // A crawling beaver is seen only as the deer stands and looks up on its own (walking, it looks where it goes).
+    const near = dist < DEER_ALERT && d.state !== "shelter", watching = near && (!crawl || (d.state !== "walk" && d.headWant < 0.5));
     if (!fleeing) {
       d.alarm -= dt;
-      const scared = dist < DEER_NEAR || (threat.speed > 1.4 && dist < DEER_RUN) || d.alarm <= 0;
+      const touch = crawl && dist < DEER_TOUCH && d.state !== "away";
+      if (touch) d.touched++;
+      const spotted = crawl && watching && d.alert > SEEN && threat.speed > CREEP_MOVE;
+      const scared = touch || spotted || (!crawl && dist < DEER_NEAR) || (threat.speed > 1.4 && dist < DEER_RUN) || d.alarm <= 0;
       if (scared) {
         flee(d, land, dist < DEER_RUN ? threat : { x: 0, z: 0 });
         for (const o of herd) if (o !== d && o.state !== "away" && o.state !== "flee" && Math.hypot(o.x - d.x, o.z - d.z) < HERD_ALARM * land.rim) o.alarm = Math.min(o.alarm, 0.2 + random() * 0.5);
@@ -644,10 +657,13 @@ export function stepDeer(herd: Deer[], land: Land, trunks: Spot[], shore: Perch[
     }
     d.tail = Math.max(0, d.tail - dt * 2);
     // The beaver near: the head comes up and follows it; a while of that and it moves off.
-    const watching = dist < DEER_ALERT && d.state !== "shelter";
-    d.alert = clamp(d.alert + (watching ? dt * 4 : -dt * 0.5), 0, 1);
-    d.watched = watching ? d.watched + dt : 0;
-    if (d.watched > 6 && d.state !== "walk") walkTo(d, grazeSpot(land, trunks, herd, d, threat, random), "graze");
+    // At a crawling beaver the watching adds up over the deer's looks while it stays near: a beaver frozen in front
+    // of it does not stay there for ever.
+    d.alert = clamp(d.alert + (watching ? dt * (crawl ? NOTICE_CRAWL : 4) : -dt * (crawl ? 2 : 0.5)), 0, 1);
+    // Moving off from it, a deer counts anew.
+    const off = crawl && d.state === "walk";
+    d.watched = watching && !off ? d.watched + dt : crawl && near ? Math.max(0, d.watched - dt * 0.3) : 0;
+    if (d.watched > 6 && d.state !== "walk") { walkTo(d, grazeSpot(land, trunks, herd, d, threat, random), "graze"); if (crawl) d.watched = 0; }
     // The hours end: back into the forest; rain: under the trees; the rain over: out to graze again.
     if (!hours.out && d.then !== "away") walkTo(d, ring(d.home, land.rim + COVER), "away");
     else if (hours.out && hours.rain && d.then !== "shelter" && d.then !== "away") walkTo(d, ring(d.home, land.rim + SHELTER), "shelter");
@@ -655,7 +671,7 @@ export function stepDeer(herd: Deer[], land: Land, trunks: Spot[], shore: Perch[
 
     if (d.state === "walk") {
       d.headWant = 0.15;
-      if (d.alert > 0.5 && d.watched < 6) d.speed = Math.max(0, d.speed - dt * 3); // stops to look
+      if (d.alert > 0.5 && d.watched < 6 && !crawl) d.speed = Math.max(0, d.speed - dt * 3); // stops to look
       else if (go(d, land, WALK, 2, dt) < 0.3) {
         d.state = d.then;
         d.speed = 0;

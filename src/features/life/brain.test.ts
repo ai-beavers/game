@@ -214,6 +214,67 @@ describe("deer and owl, by the hour", () => {
     expect(herd.some((o) => o.state === "graze")).toBe(true);
   });
 
+  describe("a stalk: a crawling beaver creeps up on a deer", () => {
+    /** A grazing deer and a beaver k metres from it, on the clearing's side, at a speed, crawling or not. */
+    const grazing = (seed: number) => {
+      const { herd, step } = herdOut(seed);
+      step(60);
+      const d = herd.find((o) => o.state === "graze")!, r = Math.hypot(d.x, d.z);
+      const at = (k: number, speed: number, crawling: boolean): Threat => ({ x: d.x - d.x / r * k, y: 0.3, z: d.z - d.z / r * k, speed, swimming: false, crawling });
+      /** Steps a while; whether the deer fled at any moment of it. */
+      const fled = (seconds: number, t: Threat | (() => Threat)) => {
+        let ran = false;
+        for (let i = 0; i < seconds * 30; i++) { step(1 / 30, typeof t === "function" ? t() : t); ran ||= d.state === "flee"; }
+        return ran;
+      };
+      return { herd, step, d, at, fled };
+    };
+
+    test("a crawling beaver held still 3 m from a grazing deer does not make it flee", () => {
+      const { at, fled } = grazing(13);
+      expect(fled(20, at(3, 0, true))).toBe(false);
+    });
+
+    test("a walking beaver at 3 m makes it flee, as before", () => {
+      const { at, fled } = grazing(13);
+      expect(fled(0.5, at(3, 0.8, false))).toBe(true);
+    });
+
+    test("a crawling beaver that moves while the deer looks at it makes it flee", () => {
+      const { d, at, fled, step } = grazing(13);
+      let k = 8;
+      // Held still until the deer looks up at it, then on towards it.
+      for (let i = 0; i < 30 * 30 && d.alert < 0.95; i++) step(1 / 30, at(k, 0, true));
+      expect(d.alert).toBeGreaterThan(0.95);
+      expect(fled(1, () => at(k -= 0.4 / 30, 0.4, true))).toBe(true);
+    });
+
+    test("creeping only while the head is down, it touches the deer: counted, that deer bounds off away from it, the herd after it", () => {
+      const { herd, d, at, fled } = grazing(13);
+      const b = at(9, 0, true), seen = { up: false };
+      const creep = (): Threat => {
+        // Still while any deer near stands with its head up: a herd has many eyes.
+        const down = herd.every((o) => o.state === "away" || o.state === "walk" || Math.hypot(o.x - b.x, o.z - b.z) > 11.5 || (o.head > 0.7 && o.alert < 0.2));
+        const to = Math.hypot(d.x - b.x, d.z - b.z), step = down ? Math.min(0.4 / 30, Math.max(0, to - 0.5)) : 0;
+        b.x += (d.x - b.x) / to * step; b.z += (d.z - b.z) / to * step;
+        return { ...b, speed: down ? 0.4 : 0 };
+      };
+      // Up to a minute and a half of creeping and freezing: never seen until the touch.
+      for (let i = 0; i < 90 * 30 && d.touched === 0; i++) {
+        expect(fled(1 / 30, creep)).toBe(d.touched > 0);
+        seen.up ||= d.alert > 0.9;
+      }
+      expect(seen.up).toBe(true); // it looked up at the beaver on the way
+      expect(d.touched).toBe(1);
+      expect(d.state).toBe("flee");
+      const beaver = { ...b, speed: 0 }, before = Math.hypot(d.x - beaver.x, d.z - beaver.z);
+      fled(1, beaver);
+      expect(Math.hypot(d.x - beaver.x, d.z - beaver.z)).toBeGreaterThan(before + 2);
+      fled(5, beaver);
+      expect(herd.every((o) => o.state === "away" || o.state === "flee")).toBe(true);
+    });
+  });
+
   test("a tail slap across the clearing sends them off", () => {
     const { herd, step, random } = herdOut(14);
     step(60);

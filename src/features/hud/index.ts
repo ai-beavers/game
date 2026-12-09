@@ -404,6 +404,7 @@ export const create: CreateFeature = game => {
   document.addEventListener("visibilitychange",() => { if (document.hidden) away(); });
   events.on("enterWater",() => { swimUntil = played+6; });
   events.on("goalDone",({text}) => { announce("✓ "+text,5); });
+  events.on("deerTouched",() => { announce("You touched a deer!",4); });
   events.on("action",() => learn("use"));
   events.on("tailSlap",({remote}) => { if (!remote) learn("slap"); });
   // For the tour's "First steps" station: a visitor who has never played.

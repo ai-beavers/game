@@ -61,6 +61,15 @@ test("sitting and crawling: a reason of its own, new on the day it came", () => 
   expect(fresh("Sit and crawl", at({ day: Date.parse("2026-11-25") }))).toBe(false);
 });
 
+test("stalking a deer: a reason of its own, new on the day it came, wanted at dusk", () => {
+  const later = Date.parse("2026-12-20");
+  expect(reason("Stalk a deer", at({ day: later })).length).toBeLessThan(40);
+  expect(reason("Stalk a deer", at({ day: later }))).toBe("Deer at the rim. Let me creep up.");
+  expect(fresh("Stalk a deer", at({ day: Date.parse("2026-12-09") }))).toBe(true);
+  expect(fresh("Stalk a deer", at({ day: Date.parse("2026-12-16") }))).toBe(false);
+  expect(weight("Stalk a deer", at({ day: later, hour: 19.5 }))).toBeGreaterThan(weight("Stalk a deer", at({ day: later, hour: 13 })));
+});
+
 test("the beaver is curious about a new activity for a week, and says so", () => {
   const day = (iso: string) => ({ day: Date.parse(iso) });
   expect(fresh("Wears a hat", at(day("2026-11-20")))).toBe(true);
