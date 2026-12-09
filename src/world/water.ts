@@ -167,6 +167,18 @@ export function buildWater({ scene, camera }: Stage) {
   };
   let listed = -Infinity;
   mirror.mirrorPlane = new Plane(0, -1, 0, WATER_LEVEL);
+  // Babylon draws every mesh of a render target's list, seen or not. Of the listed ones, the mirror draws only what its
+  // own (mirrored) view can see, chosen as the main picture chooses: by now the mirror has set that view, so
+  // scene.frustumPlanes are the mirror's. What is left out adds not one pixel to the mirror (read back, 2026-12-09).
+  // At the spawn it keeps 196 of 256 meshes; seen from (4, 10) 34, and a picture there costs 3.5–6 ms instead of 12.
+  const inView: AbstractMesh[] = [];
+  mirror.getCustomRenderList = (_, list, length) => {
+    if (!list) return null;
+    const planes = scene.frustumPlanes;
+    inView.length = 0;
+    for (let i = 0; i < length; i++) { const m = list[i] as AbstractMesh; if (m.alwaysSelectAsActiveMesh || m.isInFrustum(planes)) inView.push(m); }
+    return inView;
+  };
   let reflecting = false, mirroring = false;
   const engine = scene.getEngine();
   mat.onBindObservable.add(() => { // after the shadow map of this frame is drawn

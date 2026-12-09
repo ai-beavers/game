@@ -59,8 +59,12 @@ export function run(stage: Stage, fixed: (dt: number) => void, frame: (dt: numbe
   const shown = new Set<PhysicsBody>();
   // Limit only the picture: engine.maxFPS also throttles input and the tour's short waits.
   const pictureInterval = new URLSearchParams(location.search).get("fps") === "24" ? 1000 / 24 : 0;
+  // A picture is due at each deadline, a picture period apart. A callback up to a quarter period early still counts, so a
+  // 24 Hz display that arrives a little early or late gets every picture; advancing the deadline by one period (not to
+  // the callback's time) keeps a faster display at 24 a second on average.
+  const early = pictureInterval / 4;
   let last = performance.now(), owed = 0, frames = 0;
-  let painted = last;
+  let due = last + pictureInterval;
   stage.engine.runRenderLoop(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000) * stage.timeScale;
     last = now;
@@ -68,8 +72,9 @@ export function run(stage: Stage, fixed: (dt: number) => void, frame: (dt: numbe
     else for (owed += dt; owed >= STEP; owed -= STEP) { fixed(STEP); stage.physics.step(STEP); }
     if (viewer) for (const body of stage.physics.bodies()) if (!shown.has(body)) { shown.add(body); viewer.showBody(body); }
     frame(dt, owed / STEP);
-    if (!pictureInterval || now - painted >= pictureInterval) {
-      painted = pictureInterval ? now - (now - painted) % pictureInterval : now;
+    if (!pictureInterval || now >= due - early) {
+      due += pictureInterval;
+      if (due <= now) due = now + pictureInterval; // a whole period missed (a stall, a hidden tab): no burst to catch up
       stage.draw();
       if (++frames === 5) document.title = "ready";
     }
