@@ -19,6 +19,7 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
 import { ExtrudeShape } from "@babylonjs/core/Meshes/Builders/shapeBuilder.js";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer.js";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
+import { CHESTNUT } from "./coat.ts";
 import { createCoat } from "./fur.ts";
 import beaverGlb from "../../assets/beaver.glb" with { type: "file" };
 import logoPng from "../../assets/logo.png" with { type: "file" };
@@ -344,7 +345,7 @@ export const loadBeaver: LoadBeaver = async (scene) => {
   if (!(body instanceof Mesh) || !(body.material instanceof PBRMaterial)) throw new Error("Missing beaver coat mesh");
   const material = body.material;
   const fur = createCoat(body, material);
-  const calm = new Color3(0.2, 0.074, 0.03), red = new Color3(0.48, 0.035, 0.018);
+  const calm = new Color3(...CHESTNUT), red = new Color3(0.48, 0.035, 0.018);
   const shirtMat = asset.meshes.find(m => m.name === "shirt")!.material as PBRMaterial;
   shirtMat.albedoTexture = print;
   // Each part takes shadows and so throws them (src/light.ts), but the small dark ones: an eye, a claw or a whisker

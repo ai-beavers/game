@@ -50,10 +50,9 @@ export const DEFAULT_LOOK: Look = { shirt: [1, 1, 1], hat: [0.075, 0.062, 0.058]
 export const SHIRT_CREAM = "#f1e8d6";
 
 /** A coat's hair: length and thickness (hairs along and across, and each strand's width) times today's, and guard
- *  hairs over a shorter under-fur (0 none … 1). A player's from its name (src/beaver/coat.ts); NO_HAIR for the named
+ *  hairs over a shorter under-fur (0 none … 1). A player's from its name (src/beaver/coat.ts); 1, 1 and 0 for the named
  *  beavers. */
 export interface Hair { length: number; thickness: number; guard: number }
-export const NO_HAIR: Hair = { length: 1, thickness: 1, guard: 0 };
 
 export interface Beaver {
   /** Move, turn or parent this. Feet on its y = 0, facing its +z. It throws and takes shadows by itself (its

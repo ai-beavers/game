@@ -1,11 +1,14 @@
 // The coat from a player's name (coat.ts). Run: bun test src/beaver
 import { expect, test } from "bun:test";
-import { coatOf } from "./coat.ts";
+import { CHESTNUT, coatOf, LENGTH, THICKNESS } from "./coat.ts";
+import { COAT as MRS_BEAVER } from "../features/mrs-beaver/creature.ts";
+import { COAT as OLD_BEAVER } from "../features/old-beaver/creature.ts";
+import { COAT as SHOPKEEPER } from "../features/shop/creatures.ts";
 
 test("a beaver with no name wears today's chestnut, of today's length and thickness", () => {
   for (const name of ["", undefined]) {
     const coat = coatOf(name);
-    expect(coat.colour.map((v) => +v.toFixed(3))).toEqual([0.2, 0.074, 0.03]);
+    expect(coat.colour.map((v) => +v.toFixed(3))).toEqual(CHESTNUT);
     expect(coat.length).toBe(1);
     expect(coat.thickness).toBe(1);
   }
@@ -27,9 +30,10 @@ const NAMES = Array.from({ length: 2000 }, (_, i) => `${["Bea", "otter", "Jo", "
 test("every coat's length and thickness stay within their ranges", () => {
   for (const name of NAMES) {
     const { length, thickness } = coatOf(name);
-    expect(length).toBeGreaterThanOrEqual(0.85);
-    expect(length).toBeLessThanOrEqual(1.2);
-    expect(Math.abs(thickness - 1)).toBeLessThanOrEqual(0.15);
+    expect(length).toBeGreaterThanOrEqual(LENGTH[0]);
+    expect(length).toBeLessThanOrEqual(LENGTH[1]);
+    expect(thickness).toBeGreaterThanOrEqual(THICKNESS[0]);
+    expect(thickness).toBeLessThanOrEqual(THICKNESS[1]);
   }
   // and fill them: some sleek, some shaggy
   const lengths = NAMES.map((n) => coatOf(n).length);
@@ -37,8 +41,6 @@ test("every coat's length and thickness stay within their ranges", () => {
   expect(Math.max(...lengths)).toBeGreaterThan(1.15);
 });
 
-// The named beavers' coats as they are drawn (linear RGB): src/features/shop/creatures.ts, old-beaver, mrs-beaver.
-const SHOPKEEPER = [0.36, 0.15, 0.065], OLD_BEAVER = [0.15, 0.085, 0.05], MRS_BEAVER = [0.13, 0.085, 0.065];
 /** How rich a colour is: 0 grey … 1 pure. */
 const richness = (c: number[]) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
 const brightness = (c: number[]) => c[0]! + c[1]! + c[2]!;

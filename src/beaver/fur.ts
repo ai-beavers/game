@@ -1,6 +1,8 @@
 // The model stores hair length, pale markings, crease shade and shirt coverage in RGBA.
 // Over that the coat varies by body region (REGIONS) and, per beaver, by its length and thickness (Coat.length,
-// Coat.thickness): no more layers, no more draws.
+// Coat.thickness): no more layers, no more draws. Cost: per shell vertex one coatRegions, per fur fragment one
+// coatRegions and one more furNoise, a few ALU next to the lighting, on every
+// quality; far beavers draw fewer shells, as before.
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase.js";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { Mesh } from "@babylonjs/core/Meshes/mesh.js";
