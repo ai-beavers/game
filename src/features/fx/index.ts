@@ -177,7 +177,7 @@ export const create: CreateFeature = (game) => {
   // ---- events --------------------------------------------------------------------------------------------------
   const inWater = (place: Vector3) => world.heightAt(place.x, place.z) < world.waterLevel - 0.04;
 
-  events.on("footstep", ({ place, side: foot, speed }) => {
+  events.on("footstep", ({ place, side: foot, speed, paws }) => {
     facing();
     const at = place.add(side.scale(foot === "L" ? 0.1 : -0.1)).addInPlace(forward.scale(0.05));
     if (inWater(at)) { at.y = world.waterLevel; drops(at, 3 + speed * 2, 1.0, 0.3, 0.06); ring(at.x, at.z, 0.08, 0.5, 1.0, 0.35); return; }
@@ -190,8 +190,9 @@ export const create: CreateFeature = (game) => {
       make({ kind: KIND.ring, mode: MODE.ground, x: at.x, y: at.y, z: at.z, life: 0.45, fadeIn: 0.02, fadeOut: 0.3, size: 0.05, grow: 0.22, r: 1.4, g: 1.5, b: 1.6, a: 0.45 * wet });
       if (wet > 0.5) return;
     }
-    if (ground.bare) puff(at, dustColor(ground.color), run ? 3 : 2, run ? 0.4 : 0.2, run ? 0.28 : 0.18);
-    else if (ground.grass && run) kickGrass(at, ground.color);
+    // the front paws, lighter, raise a smaller puff and kick no grass
+    if (ground.bare) puff(at, dustColor(ground.color), run && !paws ? 3 : 2, (run ? 0.4 : 0.2) * (paws ? 0.6 : 1), (run ? 0.28 : 0.18) * (paws ? 0.8 : 1));
+    else if (ground.grass && run && !paws) kickGrass(at, ground.color);
   });
 
   events.on("land", ({ place, speed }) => {

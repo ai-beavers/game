@@ -1,23 +1,41 @@
 // Walking, running, jumping and the Double jump round the clearing, over a log in the way, and a run out to its far meadow.
+import { gait } from "../../../anim/gait.ts";
+import { STEP } from "../../../engine.ts";
 import { placeAll } from "../../../world/place.ts";
 import { JUMP_HEIGHT, WALL_SOLID } from "../../../player/index.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
+const FULL = 1.7; // m/s over which the beaver bounds at full stride (gait.ts: from 1.6)
+const EASE = 0.5; // s it takes to drop fully onto all fours
+
 export const movement = (kit: Kit): Station[] => {
-  const { player, world, walkTo, expect, after, since, tap, wait, until, press } = kit;
+  const { game, player, world, walkTo, expect, after, since, tap, wait, until, press, everyStep } = kit;
   return [
     ["Walk", async () => {
       const steps = after("footstep");
       await walkTo(world.spawn.x + 1, world.spawn.z + 3);
       expect(steps(), "walked without a footstep");
     }, "Around the clearing"],
+    // Bounding at full speed its Footsteps come two to a bound, as its feet land: the hind pair, then the softer paws.
     ["Run", async () => {
       await kit.rest();
-      let top = 0;
+      let top = 0, bounds = 0, held = 0, last = player.motion.distance, hind = 0, paws = 0;
+      const full = () => player.motion.speed > FULL && player.motion.grounded && held > EASE;
+      const watch = everyStep(() => {
+        const { speed, distance, grounded } = player.motion;
+        held = speed > FULL && grounded ? held + STEP : 0;
+        if (full()) bounds += (distance - last) / gait(speed).cycle;
+        last = distance;
+      });
+      const off = game.events.on("footstep", ({ paws: p }) => { if (full()) { if (p) paws++; else hind++; } });
       const fast = () => { top = Math.max(top, player.motion.speed); return false; };
-      await walkTo(world.spawn.x + 4, world.spawn.z + 1, { run: 1, arrived: fast });
+      try { await walkTo(world.spawn.x + 4, world.spawn.z + 1, { run: 1, arrived: fast }); } finally { watch(); off(); }
       expect(top > 1.5, `top speed ${top.toFixed(2)} m/s, not running`);
+      const steps = hind + paws, per = `${steps} footsteps (${paws} of the paws) in ${bounds.toFixed(1)} bounds`;
+      expect(bounds > 2, `bounded only ${bounds.toFixed(1)} times at full speed`);
+      expect(steps > 1.5 * bounds - 1 && steps < 2.5 * bounds + 1, `${per}: not two to a bound`);
+      expect(Math.abs(hind - paws) <= Math.max(1, 0.25 * steps), `${per}: not the hind feet and the paws in turn`);
     }, "Around the clearing"],
     ["Jump", async () => {
       const jumped = after("jump"), landed = after("land");
