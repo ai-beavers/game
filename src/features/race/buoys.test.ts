@@ -5,7 +5,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine.js";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh.js";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer.js";
 import { Scene } from "@babylonjs/core/scene.js";
-import { material } from "../../world/models.ts";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
 import { buildFloat, buildPost } from "./buoys.ts";
 
 /** The heights the mesh's triangles cover, joined where they touch or overlap. */
@@ -27,12 +27,12 @@ function heightBands(mesh: Mesh) {
 }
 
 const scene = new Scene(new NullEngine());
-const red = material(scene, "buoy red", 0xc8462a), cream = material(scene, "buoy cream", 0xf3e6c8);
+const red = new StandardMaterial("red", scene), cream = new StandardMaterial("cream", scene); // only the shape counts here
 
 test("a start buoy is one solid from its float to the top of its red ball", () => {
   const bands = heightBands(buildPost(scene, red, cream));
   expect(bands).toHaveLength(1);
-  expect(bands[0]![1]).toBeGreaterThan(0.6); // still a tall post
+  expect(bands[0]![1]).toBeGreaterThan(0.6); // m: still a tall post
 });
 
 test("a ring buoy is one solid from its float to its red top", () => {
