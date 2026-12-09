@@ -50,7 +50,7 @@ export const stalk = (kit: Kit): Station[] => {
         await until(() => d.state === "graze" || d.state === "drink", 30, `the deer walked on and never stood to graze (${d.state})`);
         expect(d.state !== "flee", "walked up to 12 m, the deer already bounds off");
         await wait(live ? 2 : 1); // a look at it from here
-        const touches = life.touches;
+        const touches = life.touches, before = new Map(herd().map((o) => [o, o.touched]));
         let fled = "";
         const toward = new Vector3();
         want.crawl = true;
@@ -66,12 +66,15 @@ export const stalk = (kit: Kit): Station[] => {
         want.to = undefined;
         expect(!fled, `the deer saw the beaver creep and bounded off before the touch (${fled})`);
         expect(life.touches === touches + 1, `crept up on the deer, ${life.touches - touches} touches counted`);
-        expect(d.state === "flee", `touched the deer, it does not bound off (${d.state})`);
+        // The deer touched: the one crept up on, or one of the herd that stood on the way to it.
+        const t = herd().find((o) => o.touched > (before.get(o) ?? 0));
+        expect(!!t, "a touch was counted, but no deer was touched");
+        expect(t!.state === "flee", `touched the deer, it does not bound off (${t!.state})`);
         expect(hudText("announcement") === "You touched a deer!", `touched a deer, the HUD says "${hudText("announcement")}"`);
-        const near = flat(d.x, d.z);
+        const near = flat(t!.x, t!.z);
         await wait(live ? 3 : 1.5); // held low, it watches the deer go
         want.crawl = false;
-        expect(flat(d.x, d.z) > near + 3, "the touched deer bounded off, but not away from the beaver");
+        expect(flat(t!.x, t!.z) > near + 3, "the touched deer bounded off, but not away from the beaver");
         await until(() => herd().every((o) => o.state === "away" || o.state === "flee"), 6, "the touched deer bounded off, the herd stayed");
         await frame();
       } finally {
