@@ -240,6 +240,10 @@ _Avoid_: crouch, rest, kneel
 The beaver going low on all fours on land, slower than walking, for as long as the player holds it there.
 _Avoid_: crouch, sneak, prone
 
+**Stalk**:
+The beaver creeping up on a deer in a crawl, moving while the deer's head is down and holding still while it looks up, until it can touch the deer's flank. A touched deer bounds off into the forest like a startled one, the herd after it; nothing is harmed. Each player stalks their own deer.
+_Avoid_: hunt, chase, catch, tag
+
 **Dance**:
 The beaver moving to the beat while it stands still on the dance floor with empty paws: a sway, a hop, a paw raised, a turn, over and over. Moving ends it. Other players see it dance.
 _Avoid_: emote, groove, party
