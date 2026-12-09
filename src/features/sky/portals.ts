@@ -12,12 +12,13 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 //
 //   const rings = makePortals(scene);   rings(time, portal 0 … 1) each frame; hidden at 0
 
-/** Where the rings hang (x, y, z, m), how large they are (m across, open), in which order they open, which way they spin. */
+/** Where the rings hang (x, y, z, m), how large they are (m across, open), in which order they open, which way they spin.
+ *  The clearing's crowns reach about 15 m: each ring's lower edge, tilted towards the middle, stays above 16 m. */
 const RINGS = [
-  { at: [-8, 12.5, -25], size: 16, order: 0, spin: 0.22 },
-  { at: [25, 13, 3], size: 15, order: 0.35, spin: -0.27 },
-  { at: [-25, 12, 8], size: 14, order: 0.6, spin: 0.3 },
-  { at: [6, 13.5, 26], size: 16, order: 0.85, spin: -0.2 },
+  { at: [-8, 22, -25], size: 14, order: 0, spin: 0.22 },
+  { at: [25, 22.5, 3], size: 13, order: 0.35, spin: -0.27 },
+  { at: [-25, 21.5, 8], size: 12, order: 0.6, spin: 0.3 },
+  { at: [6, 23, 26], size: 14, order: 0.85, spin: -0.2 },
 ] as const;
 /** Each ring faces this point: the middle of the clearing, a little over the ground. */
 const FACING = new Vector3(0, 2, 0);

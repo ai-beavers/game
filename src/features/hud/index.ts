@@ -16,7 +16,7 @@ import { EXTENT, type MapView } from "./map.ts";
 import { place } from "../net/tags.ts";
 import { box, floating, GOLD, hudLayout, measure, onViewport, Overlay, PANEL, goalsPanel, safeArea, underGoals } from "./overlay.ts";
 import { skyLabel } from "./sky.ts";
-import { FAINT, PAPER, PLAYERS, QUIET, RADIUS, STICKS, TRACK, TRACKER } from "./style.ts";
+import { FAINT, fitWidth, PAPER, PLAYERS, QUIET, RADIUS, STICKS, TRACK, TRACKER } from "./style.ts";
 import { isEnabled } from "../../physics.ts";
 
 interface NetView { connected: boolean; me: number; host: number; remotes: Map<number, Remote> }
@@ -526,8 +526,8 @@ export const create: CreateFeature = game => {
         sky.kind.left = kindX+"px";
         const kindRoom = Math.max(1,sky.right-kindX), kindWidth = measure(sky.kind.text,sky.small);
         sky.kind.width = kindRoom+"px";
-        sky.kind.fontSize = kindWidth > kindRoom ? Math.floor(sky.small*kindRoom/kindWidth) : sky.small; // a long word on a small card
-        if (sky.place) sky.place.isVisible = kindX+measure(sky.kind.text,sky.small)+layoutNow.gap+measure(sky.place.text,sky.small*.85,"800") < sky.right;
+        sky.kind.fontSize = fitWidth(sky.small,kindWidth,kindRoom); // a long word on a small card
+        if (sky.place) sky.place.isVisible = kindX+kindWidth+layoutNow.gap+measure(sky.place.text,sky.small*.85,"800") < sky.right;
         for (const [k,image] of sky.icons) image.isVisible = k === s?.icon;
       }
       const now = performance.now();
