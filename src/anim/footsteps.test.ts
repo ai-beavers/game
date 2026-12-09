@@ -107,7 +107,12 @@ test("a long picture covering several touchdowns reports each once, as fine ones
       let n = 0;
       for (let i = 0; i < 250; i++) { m.distance += 0.004; m.time += 0.004 / speed; a.pose(m, 0.004 / speed); } // under way
       // the same ground walked, 4 m, in pictures of `step` metres: 0.4 m is half a second of walking, a fifth running
-      for (let d = 0; d < 4 - 1e-9; d += step) { m.distance += step; m.time += step / speed; a.pose(m, step / speed); n += a.footsteps.length; }
+      for (let d = 0; d < 4 - 1e-9; d += step) {
+        m.distance += step; m.time += step / speed; a.pose(m, step / speed); n += a.footsteps.length;
+        // each as far into the picture's time as it came down, in turn
+        const at = a.footsteps.map((f) => f.at);
+        for (let k = 0; k < at.length; k++) { expect(at[k]!).toBeGreaterThanOrEqual(k ? at[k - 1]! : 0); expect(at[k]!).toBeLessThanOrEqual(step / speed); }
+      }
       return n;
     };
     const fine = count(0.004), coarse = count(0.4);

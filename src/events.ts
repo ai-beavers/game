@@ -3,7 +3,8 @@
 //
 //   game.events.on("land", ({ place, speed }) => puff(place, speed));
 //
-// watch() derives them from the player's Motion once per physics step.
+// watch() derives most of them from the player's Motion once per physics step; src/game.ts emits `footstep` each
+// picture, from the animator's pose.
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import type { Action, Motion } from "./contracts.ts";
 import type { BuildChange } from "./features/build/rules.ts";
@@ -13,8 +14,8 @@ import { slapHits } from "./player/state.ts";
 
 export interface GameEvents {
   /** A Footstep (GLOSSARY.md): a foot of the local beaver comes down on land in its pose, as the animator tells
-   *  (src/game.ts emits it each picture); paws: the front paws, softer. */
-  footstep: { place: Vector3; side: "L" | "R"; paws: boolean; speed: number };
+   *  (src/game.ts emits it each picture); paws: the front paws, softer; at: s into the picture's time it came down. */
+  footstep: { place: Vector3; side: "L" | "R"; paws: boolean; at: number; speed: number };
   /** Leaves the ground upwards. */
   jump: { place: Vector3 };
   /** Touches down; speed is how fast it fell, m/s. */

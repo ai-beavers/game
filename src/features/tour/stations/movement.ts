@@ -6,7 +6,6 @@ import { JUMP_HEIGHT, WALL_SOLID } from "../../../player/index.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
-const FULL = 1.7; // m/s over which the beaver bounds at full stride (gait.ts: from 1.6)
 const EASE = 0.5; // s it takes to drop fully onto all fours
 
 export const movement = (kit: Kit): Station[] => {
@@ -21,10 +20,11 @@ export const movement = (kit: Kit): Station[] => {
     ["Run", async () => {
       await kit.rest();
       let top = 0, bounds = 0, held = 0, last = player.motion.distance, hind = 0, paws = 0;
-      const full = () => player.motion.speed > FULL && player.motion.grounded && held > EASE;
+      const bounding = (speed: number) => gait(speed).run >= 1; // bounding at full stride
+      const full = () => bounding(player.motion.speed) && player.motion.grounded && held > EASE;
       const watch = everyStep(() => {
         const { speed, distance, grounded } = player.motion;
-        held = speed > FULL && grounded ? held + STEP : 0;
+        held = bounding(speed) && grounded ? held + STEP : 0;
         if (full()) bounds += (distance - last) / gait(speed).cycle;
         last = distance;
       });

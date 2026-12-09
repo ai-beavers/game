@@ -83,11 +83,11 @@ export const create: CreateFeature = (game) => {
   const last: Partial<Record<SoundName, number>> = {}, SAME = 0.05;
   /** Starts a sound at a place in the world (none: not placed, as music is); nothing before the first key press or
    *  while paused. A little ahead of now, so its attack is not already past when the audio thread gets to it. level:
-   *  how loud, 1 as made. */
-  function play(name: SoundName, place: Vector3 | undefined, amount = 1, bus: "steps" | "sfx" | "ambience" | "music" = "sfx", delay = 0, level = 1) {
+   *  how loud, 1 as made; alone: played even when the same sound just started (the Footsteps, paired already). */
+  function play(name: SoundName, place: Vector3 | undefined, amount = 1, bus: "steps" | "sfx" | "ambience" | "music" = "sfx", delay = 0, { level = 1, alone = false } = {}) {
     if (!live || live.paused || live.ctx.state !== "running") return;
     const t = live.ctx.currentTime + 0.02 + delay;
-    if (Math.abs(t - (last[name] ?? -1)) < SAME) return;
+    if (!alone && Math.abs(t - (last[name] ?? -1)) < SAME) return;
     last[name] = t;
     let out: AudioNode = place ? live.panner(live.mix[bus], place.x, place.y + 0.3, place.z) : live.mix[bus];
     if (level !== 1) { const gain = live.ctx.createGain(); gain.gain.value = level; gain.connect(out); out = gain; }
@@ -97,10 +97,12 @@ export const create: CreateFeature = (game) => {
   }
 
   // The local beaver's Footsteps, as its pose puts each foot down; the front paws of a bound or a crawl softer (PAWS).
-  events.on("footstep", ({ place, speed, paws }) => {
+  // Each as far into the coming picture as it was into the last, so a long picture's Footsteps keep their rhythm; the
+  // animator pairs them, so none is dropped as the same sound twice (a crawl's paw lands with the other hind foot).
+  events.on("footstep", ({ place, speed, paws, at }) => {
     if (motion.swimming >= 0.5) return;
     const hard = clamp((speed - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)), kind = ground(place.x, place.z);
-    play(kind === "water" ? "stepWater" : kind === "shore" ? "stepShore" : "stepGrass", place, hard, "steps", 0, paws ? PAWS : 1);
+    play(kind === "water" ? "stepWater" : kind === "shore" ? "stepShore" : "stepGrass", place, hard, "steps", at, { level: paws ? PAWS : 1, alone: true });
   });
   events.on("jump", ({ place }) => play("jump", place));
   // The Trampoline's mat springing the beaver back up: higher bounces, a bigger boing (src/features/trampoline).

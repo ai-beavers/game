@@ -86,7 +86,7 @@ export async function createGame(canvas: HTMLCanvasElement, features: CreateFeat
     // Posed before the player moves the camera: the first-person view stands at the eyes of this picture's pose.
     beaver.pose(game.animator.pose(player.motion, moving));
     // The Footsteps of this picture's pose, as the beaver is seen to put its feet down
-    for (const { side, paws } of game.animator.footsteps) game.events.emit("footstep", { place: player.feet.clone(), side, paws, speed: player.motion.speed });
+    for (const { side, paws, at } of game.animator.footsteps) game.events.emit("footstep", { place: player.feet.clone(), side, paws, at, speed: player.motion.speed });
     player.update(moving, alpha);
     beaver.anger = player.motion.anger;
     beaver.update(moving);
