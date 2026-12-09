@@ -5,7 +5,7 @@
 //   padInput(gamepad, input);                       fills input from a standard-mapping gamepad
 //
 // Standard mapping: left stick moves, A jumps (rises under water), X acts, B held sits (on land) or dives (swimming), RB slaps the tail, Y flashes the lantern, LB, the right
-// trigger or a click on the left stick runs; the d-pad's up and down walk, its left and right step through the hotbar
+// trigger or a full push runs, a click on the left stick gets on or off the Motorbike (it ran before the Motorbike); the d-pad's up and down walk, its left and right step through the hotbar
 // (src/features/trade). LT opens the map (src/features/hud).
 import type { Input } from "../../player/input.ts";
 
@@ -48,13 +48,14 @@ export function padInput(pad: PadLike, into: Input): Input {
   if (dy) { x = 0; y = dy; }
   into.move.x = x;
   into.move.y = y;
-  into.run = [BUTTON.lb, BUTTON.rt, BUTTON.l3].some((b) => down(pad, b)) ? 1 : dy ? 0 : stick.run;
+  into.run = [BUTTON.lb, BUTTON.rt].some((b) => down(pad, b)) ? 1 : dy ? 0 : stick.run;
   into.shift = +down(pad, BUTTON.right) - +down(pad, BUTTON.left); // the d-pad's sides step through the hotbar
   into.jump = down(pad, BUTTON.a);
   into.act = down(pad, BUTTON.x);
   into.slap = down(pad, BUTTON.rb);
   into.dive = down(pad, BUTTON.b); // B: sits on land, dives swimming (src/player)
   into.flash = down(pad, BUTTON.y);
+  into.ride = down(pad, BUTTON.l3); // the Motorbike (src/features/motorbike); it no longer runs
   return into;
 }
 

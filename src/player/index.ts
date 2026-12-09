@@ -142,8 +142,9 @@ export type Ride = WaterRide | LandRide | AirRide;
 /** How a ride sits on the water, m: the feet above the level, the least water under them, how far ahead the bow is
  *  and how deep it goes. */
 export interface WaterRide { on: "water"; seat: number; depth: number; bow: number; draft: number }
-/** A ride over the land: the feet `hover` m above the ground, at most `speed` m/s. */
-export interface LandRide { on: "land"; hover: number; speed: number }
+/** A ride over the land: the feet `hover` m above the ground, at most `speed` m/s. pose: how the beaver rides it, as
+ *  Motion says: standing and gliding (the Hoverboard, left out) or astride a Motorbike ("bike"). */
+export interface LandRide { on: "land"; hover: number; speed: number; pose?: "bike" }
 /** A ride through the air: the beaver sits and goes only where it is carried (Player.carry). */
 export interface AirRide { on: "air" }
 
@@ -476,7 +477,7 @@ export function createPlayerControls(stage: Stage, options: PlayerOptions): Play
 
     trackMotion(motion, dt, {
       moved: Math.hypot(moved.x - inX, moved.z - inZ), vertical: (moved.y - stepped) / dt, // a step up is not a leap
-      turning: (facing - facingBefore - turned) / dt, grounded, afloat, act, slap: slap.progress, diving, low, ride: !!water, glide: !!land,
+      turning: (facing - facingBefore - turned) / dt, grounded, afloat, act, slap: slap.progress, diving, low, ride: !!water, glide: !!land && land.pose !== "bike", bike: land?.pose === "bike",
     });
   };
 

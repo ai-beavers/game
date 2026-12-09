@@ -40,7 +40,7 @@ describe("parseClient", () => {
     expect(parseClient(state({ c: 1.5 }))).toBeUndefined();
     expect(parseClient(state({ c: 10_000 }))).toBeUndefined();
     const m = packMotion(newMotion());
-    expect(parseClient(state({ m: m.slice(2) }))).toBeUndefined(); // shorter than any page ever sent
+    expect(parseClient(state({ m: m.slice(3) }))).toBeUndefined(); // shorter than any page ever sent
     expect(parseClient(state({ m: m.map((v, i) => (i === 8 ? 2 : v)) }))).toBeUndefined(); // swimming over 1
     expect(parseClient(state({ m: m.map((v, i) => (i === 9 ? 0.5 : v)) }))).toBeUndefined(); // half an action
     expect(parseClient(state({ u: [0, 0, 0] }))).toBeUndefined();
@@ -103,9 +103,20 @@ describe("motion", () => {
     expect(unpackMotion(packMotion(gliding), into).glide).toBe(true);
     expect(parseClient(state({ m: packMotion(gliding) }))).toBeDefined();
     expect(unpackMotion(packMotion(newMotion()), into).glide).toBeUndefined();
-    const old = packMotion(gliding).slice(0, -1); // a page from before the Hoverboard sends one number less
+    const old = packMotion(gliding).slice(0, -2); // a page from before the Hoverboard sends no glide (and no Motorbike)
     expect(parseClient(state({ m: old }))).toBeDefined();
     expect(unpackMotion(old, into).glide).toBeUndefined();
+  });
+  test("a beaver on its Motorbike is seen on it by others, and off it once it gets off; one from before never rides one", () => {
+    const into = newMotion();
+    const riding = { ...newMotion(), grounded: true, speed: 5, bike: true };
+    expect(unpackMotion(packMotion(riding), into).bike).toBe(true);
+    expect(parseClient(state({ m: packMotion(riding) }))).toBeDefined();
+    expect(unpackMotion(packMotion(newMotion()), into).bike).toBeUndefined(); // got off: gone for others too
+    const old = packMotion(riding).slice(0, -1); // a page from before the Motorbike sends one number less
+    expect(parseClient(state({ m: old }))).toBeDefined();
+    expect(unpackMotion(old, into).bike).toBeUndefined();
+    for (const v of [2, -1, 0.5]) expect(parseClient(state({ m: [...old, v] }))).toBeUndefined();
   });
   test("a Stare stays with its own player: it never travels", () => {
     const staring = { ...newMotion(), grounded: true, stare: { weight: 1, yaw: 0.4, pitch: 0.2 } };
@@ -114,11 +125,11 @@ describe("motion", () => {
   });
   test("the server drops a state whose lantern switch is not 0 or 1", () => {
     const m = packMotion(newMotion());
-    for (const at of [m.length - 2, m.length - 1]) { // the lantern switch, and the glide after it
+    for (const at of [m.length - 3, m.length - 2]) { // the lantern switch, and the glide after it
       for (const v of [0, 1]) expect(parseClient(state({ m: m.map((x, i) => i === at ? v : x) }))).toBeDefined();
       for (const v of [2, -1, 0.5]) expect(parseClient(state({ m: m.map((x, i) => i === at ? v : x) }))).toBeUndefined();
     }
-    expect(parseClient(state({ m: m.slice(0, m.length - 2) }))).toBeUndefined(); // a page from before the lantern switch
+    expect(parseClient(state({ m: m.slice(0, m.length - 3) }))).toBeUndefined(); // a page from before the lantern switch
   });
 });
 

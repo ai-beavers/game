@@ -177,6 +177,15 @@ test("hoverboarding: new for a week from the day it came, then a reason of its o
   expect(reason("Hoverboarding", at({ day: Date.parse("2026-12-10") }))).toBe("Long way to go. Board it is.");
 });
 
+test("motorbiking: its own activity, new for a week from the day it came, then its reason", () => {
+  const ride: Station = ["Ride the motorbike", play, "Motorbiking"];
+  expect(liveDirector([...all, ride], at({ shown: { "Dam work": 0, "Pond patrol": 0, "Tail slap": 0, "Sky watch": 0, "Around the clearing": 0, Motorbiking: 0 }, day: Date.parse("2026-12-07") }))).toEqual([ride]);
+  expect(fresh("Motorbiking", at({ day: Date.parse("2026-12-07") }))).toBe(true);
+  expect(reason("Motorbiking", at({ day: Date.parse("2026-12-09") }))).toBe("New! Let me try: Motorbiking");
+  expect(fresh("Motorbiking", at({ day: Date.parse("2026-12-14") }))).toBe(false);
+  expect(reason("Motorbiking", at({ day: Date.parse("2026-12-20") }))).toBe("Long way round. On the bike!");
+});
+
 test("the lightbulb: switched on rather after dusk, with its reason, and new for its first week", () => {
   const later = (hour: number) => at({ hour, day: Date.parse("2026-12-20") });
   expect(reason("Switch on the lightbulb", later(22))).toBe("Dark out. Let's switch on the bulb.");

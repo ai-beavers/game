@@ -64,6 +64,13 @@ test("Y flashes the lantern, and no other button does", () => {
   for (const b of Object.values(BUTTON)) if (b !== BUTTON.y) expect(padInput(pad([0, 0], [b]), newInput()).flash).toBe(false);
 });
 
+test("a click on the left stick gets on or off the Motorbike, and no longer runs; no other button does", () => {
+  const click = padInput(pad([0, 0], [BUTTON.l3]), newInput());
+  expect(click.ride).toBe(true);
+  expect(click.run).toBe(0);
+  for (const b of Object.values(BUTTON)) if (b !== BUTTON.l3) expect(padInput(pad([0, 0], [b]), newInput()).ride).toBe(false);
+});
+
 test("first connected pad", () => {
   expect(firstPad([null, { connected: false } as Gamepad])).toBeUndefined();
   const real = { connected: true } as Gamepad;

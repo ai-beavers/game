@@ -68,6 +68,10 @@ export interface GameEvents {
    *  with E onto the ground beside it. */
   boardOn: { place: Vector3 };
   boardOff: { place: Vector3 };
+  /** From the motorbike feature (src/features/motorbike): the beaver got on its Motorbike with the ride input, and off
+   *  it again where it was. place: its feet. */
+  motorbikeOn: { place: Vector3 };
+  motorbikeOff: { place: Vector3 };
   /** From the plane feature (src/features/plane): the beaver's Plane began its flight from where it is parked (place:
    *  its seat there), and landed there again with the beaver climbing out beside it (place: the beaver's feet). */
   flightStart: { place: Vector3 };
