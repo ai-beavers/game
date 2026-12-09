@@ -25,6 +25,8 @@ async function createEngine(canvas: HTMLCanvasElement): Promise<AbstractEngine> 
 
 export async function start(canvas: HTMLCanvasElement) {
   const engine = await createEngine(canvas);
+  // Local agent/OBS views opt in; normal players keep the engine's default frame rate.
+  if (new URLSearchParams(location.search).get("fps") === "24") engine.maxFPS = 24;
   engine.setHardwareScalingLevel(1 / Math.min(devicePixelRatio, 2));
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
