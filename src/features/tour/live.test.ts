@@ -28,6 +28,7 @@ test("the time of day and the weather steer it", () => {
   expect(pick(all, { shown: even, hour: 12.5 })).toBe("Pond patrol"); // a swim at noon
   expect(pick(all, { shown: even, hour: 19.5 })).toBe("Sky watch"); // dusk
   expect(pick(all, { shown: even, hour: 9, weather: "rain" })).toBe("Sky watch");
+  expect(pick(all, { shown: even, hour: 9, weather: "snow" })).toBe("Sky watch");
   const play = [swim, slap, sky, walk];
   expect(pick(play, { shown: even, hour: 9, ducks: true })).toBe("Tail slap"); // ducks on the pond to send off
   expect(pick(play, { shown: even, hour: 9, ducks: false })).toBe("Pond patrol"); // the ducks are away: no slap
@@ -37,6 +38,7 @@ test("the beaver says why it does what it does, by the hour, the weather and wha
   expect(reason("Pond patrol", at({ hour: 12.5 }))).toContain("noon");
   expect(reason("Pond patrol", at({ hour: 9 }))).not.toContain("noon");
   expect(reason("Sky watch", at({ hour: 19.5 }))).toContain("Dusk");
+  expect(reason("Sky watch", at({ hour: 13, weather: "snow" }))).toContain("Snow");
   expect(reason("Sky watch", at({ hour: 23 }))).toContain("Lantern");
   expect(reason("Sky watch", at({ hour: 9, weather: "rain" }))).toContain("Rain");
   expect(reason("Dam work", at({ carrying: true }))).toContain("stick");

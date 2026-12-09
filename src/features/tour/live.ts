@@ -25,12 +25,12 @@ const NOON = (h: number) => h >= 11 && h < 15, DUSK = (h: number) => h >= 18 && 
 /** How much the beaver wants an activity now, against the others: the time of day, the weather and what is new
  *  steer it. The wish grows with the time since it last did it (liveDirector). */
 export function weight(activity: string, m: Moment): number {
-  const hour = m.hour ?? 12, wet = m.weather === "rain" || m.weather === "fog";
+  const hour = m.hour ?? 12, wet = m.weather === "rain" || m.weather === "fog" || m.weather === "snow";
   if (fresh(activity, m)) return 3; // curious about what is new
   switch (activity) {
     case "Pond patrol": return NOON(hour) ? 2.5 : 1; // a swim at noon
     case "Tail slap": return m.ducks === false ? 0.2 : 1.3; // only with ducks on the pond to send off
-    case "Sky watch": return DUSK(hour) || wet ? 3 : NIGHT(hour) ? 1.5 : 0.6; // dusk and rain; at night the lantern
+    case "Sky watch": return DUSK(hour) || wet ? 3 : NIGHT(hour) ? 1.5 : 0.6; // dusk and weather; at night the lantern
     case "Dam work": return 1.6; // the long work, a few sticks a visit: it comes round often
     case "Regrowth": return 1.3;
     case "Around the clearing": return 0.7;
@@ -54,7 +54,7 @@ export function reason(activity: string, m: Moment): string {
     case "Pond patrol": return NOON(hour) ? "Warm noon. Time for a swim." : "A lap round my pond.";
     case "Tail slap": return "Ducks on my pond. Not for long!";
     case "Sky watch": return m.weather === "rain" ? "Rain. Let me watch the weather." : m.weather === "fog" ? "Fog. Can I still see the sky?"
-      : NIGHT(hour) ? "Dark out. Lantern on." : DUSK(hour) ? "Dusk. The deer come out now." : "What is the sky up to?";
+      : m.weather === "snow" ? "Snow! Let me watch it fall." : NIGHT(hour) ? "Dark out. Lantern on." : DUSK(hour) ? "Dusk. The deer come out now." : "What is the sky up to?";
     case "Regrowth": return "Are my trees growing back?";
     case "Around the clearing": return "Stretching my legs.";
     case "Furious beaver": return "That makes me furious!";

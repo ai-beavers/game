@@ -13,4 +13,5 @@ test("clear weather is a sun by day and a moon by night; other weather its own s
   expect(skyLabel(23, "fair", 0.9).icon).toBe("moon");
   expect(skyLabel(23, "rain", 0.9)).toEqual({ time: "23:00", icon: "rain", text: "Rain" });
   expect(skyLabel(9, "fog", 0).text).toBe("Fog");
+  expect(skyLabel(23, "snow", 0.9)).toEqual({ time: "23:00", icon: "snow", text: "Snow" });
 });

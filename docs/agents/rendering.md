@@ -25,7 +25,9 @@ Babylon's own materials (the ground, trunks, rocks, sticks, the beaver with its 
 
 A new Babylon light, fog setting or shadow does not reach them. Whatever should light or tint the whole world needs a term in each of these shaders, or the meadow stays dark around a lit beaver. The lantern shows the pattern: `LANTERN_GLSL` and `LANTERN_UNIFORMS` in `src/light.ts`, added to the light of the grass, the leaves and the animals and fed once per frame in each material's `onBindObservable` from `daylightOf(scene)`.
 
-The sky dome, rain, mist and fireflies (`src/features/sky/dome.ts`, `effects.ts`) and the particles (`src/features/fx/particles.ts`) are custom shaders too and take no scene light at all.
+The sky dome, rain, snow, mist and fireflies (`src/features/sky/dome.ts`, `effects.ts`) and the particles (`src/features/fx/particles.ts`) are custom shaders too and take no scene light at all.
+
+The snow's white cover on the ground is a material plugin on the ground's standard material (`src/features/sky/cover.ts`); the grass takes the same amount through `coverOf` in `src/world/grass.ts`.
 
 The golden hour (`game.sky.golden`: a low sun in clear air) is made in `src/features/sky/index.ts` from what every surface already takes: a stronger sun, a blue sky light, warm highlights and more bloom, and a fog that turns to sunlit air when the camera looks into the sun. That fog is one colour for the whole picture, not a term per pixel.
 

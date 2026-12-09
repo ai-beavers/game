@@ -1,4 +1,4 @@
-// Sky watch: a day passing, the same hour for all in a shared world, the lantern at night, from the backpack and flashed, deer at dusk, rain and fog.
+// Sky watch: a day passing, the same hour for all in a shared world, the lantern at night, from the backpack and flashed, deer at dusk, rain and fog, snow.
 import type { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { deerHours, type Deer } from "../../life/brain.ts";
@@ -189,5 +189,39 @@ export const skyWatch = (kit: Kit): Station[] => {
         await wait(3);
       } finally { s.setWeather("auto"); }
     }, "Sky watch"],
+    // A viewer's wish: snow. Asked for, the flakes fall and a white cover settles on the ground and the meadow
+    // (src/features/sky): the picture under the beaver turns from green to white. Live too: it always lets go.
+    ["Snow", async () => {
+      const s = sky();
+      try {
+        s.setWeather("cloudy"); // bare ground under nearly the snow's light, whatever the sky was doing
+        await wait(1);
+        const before = await whiteness();
+        s.setWeather("snow");
+        await until(() => s.snow > 0.3, 12, "asked for snow, none fell");
+        await until(() => s.cover > 0.9, 30, `snow falls, the ground stays bare (cover ${s.cover.toFixed(2)})`);
+        await until(() => !!stage.scene.getMeshByName("snow")?.isEnabled(), 2, "snow falls, no flakes are drawn");
+        await until(() => hudText("weather-kind") === "Snow", 2, `snow falls, the HUD reads "${hudText("weather-kind")}"`);
+        const after = await whiteness();
+        expect(after > before + 0.12, `snow lies, but the ground is no whiter: ${before.toFixed(2)} before, ${after.toFixed(2)} now`);
+        await wait(4); // a look at it
+      } finally { s.setWeather("auto"); }
+    }, "Sky watch"],
   ];
+
+  /** How white the picture is low on the screen, left and right of the beaver: its brightness times how grey it is
+   *  (min / max of the channels), so bright snow scores high, and green grass or moonlit grass in the dark low. */
+  function whiteness() {
+    const { scene } = stage, engine = scene.getEngine();
+    return new Promise<number>(done => scene.onAfterRenderObservable.addOnce(() => {
+      const w = engine.getRenderWidth(), h = engine.getRenderHeight();
+      void engine.readPixels(0, Math.round(h * 0.12), w, 1, true, false).then(view => {
+        const px = view as Uint8Array, at = [0.08, 0.2, 0.32, 0.68, 0.8, 0.92].map(f => {
+          const i = Math.round(w * f) * 4, r = px[i]!, g = px[i + 1]!, b = px[i + 2]!;
+          return (r + g + b) / 765 * Math.min(r, g, b) / Math.max(1, r, g, b);
+        });
+        done(at.reduce((a, b) => a + b, 0) / at.length);
+      });
+    }));
+  }
 };
