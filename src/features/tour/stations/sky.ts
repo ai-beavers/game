@@ -245,7 +245,8 @@ export const skyWatch = (kit: Kit): Station[] => {
    *  is what gives that light back unchanged. So snow scores high by day and under the moon's blue light too, green
    *  grass low, and moonlit grass in the dark low. */
   function whiteness(spots: [number, number][]) {
-    const { scene } = stage, engine = scene.getEngine(), light = scene.getLightByName("skylight") ?? skip("no sky light");
+    const { scene } = stage, engine = scene.getEngine(), light = scene.getLightByName("skylight");
+    if (!light) throw new Error("no sky light to see the snow in");
     return new Promise<number>(done => scene.onAfterRenderObservable.addOnce(() => {
       const { r, g, b } = light.diffuse, w = engine.getRenderWidth(), tint = [r, g, b].map(c => Math.max(c, 1e-3) / Math.max(r, g, b, 1e-3));
       void engine.readPixels(0, 0, w, engine.getRenderHeight(), true, false).then(view => {
