@@ -44,7 +44,7 @@ The golden hour (`game.sky.golden`: a low sun in clear air) is made in `src/feat
 
 ## Cost
 
-- Local agent/OBS views use `?fps=24` to limit rendering to 24 frames per second. Normal players are uncapped; physics retains its fixed 60 Hz simulation step.
+- Local agent/OBS views use `?fps=24` to limit drawing to 24 frames per second. Normal players are uncapped. Input and updates keep running at the engine's cadence, and physics retains its fixed 60 Hz simulation step.
 - `settings.quality` (`low`, `medium`, `high`) and `settings.effects` decide how much the picture may cost. Counts, map sizes and effects follow them; on `low` an expensive effect may be left out.
 - Many equal things are instances or thin instances of one mesh, culled per instance. A new kind of thing joins that scheme instead of adding a mesh per thing.
 - What nobody can see is not stepped and not drawn: animals outside their hours, life in the pond with no player near.

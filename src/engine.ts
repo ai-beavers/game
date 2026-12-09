@@ -25,8 +25,6 @@ async function createEngine(canvas: HTMLCanvasElement): Promise<AbstractEngine> 
 
 export async function start(canvas: HTMLCanvasElement) {
   const engine = await createEngine(canvas);
-  // Local agent/OBS views opt in; normal players keep the engine's default frame rate.
-  if (new URLSearchParams(location.search).get("fps") === "24") engine.maxFPS = 24;
   engine.setHardwareScalingLevel(1 / Math.min(devicePixelRatio, 2));
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
@@ -59,7 +57,10 @@ export function run(stage: Stage, fixed: (dt: number) => void, frame: (dt: numbe
   // ?debug: every body's colliders, drawn by Babylon's physics viewer (bodies made later are added as they come).
   const viewer = new URLSearchParams(location.search).has("debug") ? new PhysicsViewer(stage.scene) : undefined;
   const shown = new Set<PhysicsBody>();
+  // Limit only the picture: engine.maxFPS also throttles input and the tour's short waits.
+  const pictureInterval = new URLSearchParams(location.search).get("fps") === "24" ? 1000 / 24 : 0;
   let last = performance.now(), owed = 0, frames = 0;
+  let painted = last;
   stage.engine.runRenderLoop(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000) * stage.timeScale;
     last = now;
@@ -67,7 +68,10 @@ export function run(stage: Stage, fixed: (dt: number) => void, frame: (dt: numbe
     else for (owed += dt; owed >= STEP; owed -= STEP) { fixed(STEP); stage.physics.step(STEP); }
     if (viewer) for (const body of stage.physics.bodies()) if (!shown.has(body)) { shown.add(body); viewer.showBody(body); }
     frame(dt, owed / STEP);
-    stage.draw();
-    if (++frames === 5) document.title = "ready";
+    if (!pictureInterval || now - painted >= pictureInterval) {
+      painted = pictureInterval ? now - (now - painted) % pictureInterval : now;
+      stage.draw();
+      if (++frames === 5) document.title = "ready";
+    }
   });
 }
