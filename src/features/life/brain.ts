@@ -22,7 +22,6 @@ export interface Land {
   pond: { x: number; z: number; radius: number };
 }
 
-/** The beaver, as the animals see it. */
 /** The beaver as the animals know it: where, how fast (m/s on the ground), swimming; crawling: low on all fours on
  *  land (the deer let it come close, see stepDeer). */
 export interface Threat { x: number; y: number; z: number; speed: number; swimming: boolean; crawling?: boolean }
@@ -549,13 +548,15 @@ export interface Deer {
 }
 
 const WALK = 0.9, BOUND = 5.5; // m/s
-const DEER_ALERT = 10, DEER_NEAR = 5.5, DEER_RUN = 13; // m: heads up; too close; a beaver running at them
+export const DEER_ALERT = 10; // m: heads up
+const DEER_NEAR = 5.5, DEER_RUN = 13; // m: too close; a beaver running at them
 const HERD_ALARM = 1.3; // a fleeing deer alarms the others this many times the clearing's radius away: one drinking at the pond too
 const DEER_HEAR = 1.8; // a tail slap carries for a deer this many times the clearing's radius: across it
 // A stalk: a crawling beaver may come up to DEER_TOUCH m (then it touches the flank); it is seen only when the deer
 // lifts its head to look round, and it gives itself away moving faster than CREEP_MOVE m/s while the deer, that
 // alert, watches it. The alert grows slower at a crawling beaver than at a standing one: a moment to freeze in.
-const DEER_TOUCH = 1.2, CREEP_MOVE = 0.12, SEEN = 0.75, NOTICE_CRAWL = 1.6;
+const DEER_TOUCH = 1.2, CREEP_MOVE = 0.12; // m; m/s
+const SEEN = 0.75, NOTICE_CRAWL = 1.6; // alert (0 to 1) that counts as watching; alert gained per s at a crawling beaver
 /** Radii from the middle: they graze at the meadow's rim, wait under the trees in rain, vanish into the forest. */
 const graze = (land: Land) => [land.rim - 3.5, land.rim - 0.5] as const;
 const SHELTER = 4, COVER = 8; // m beyond the rim

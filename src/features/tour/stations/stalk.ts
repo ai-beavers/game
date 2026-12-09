@@ -3,14 +3,14 @@
 // deer's flank: the HUD says so, the deer bounds off into the forest and the herd follows. Live it plays only in the
 // deer's hours and never sets the clock.
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import { deerHours, type Deer } from "../../life/brain.ts";
+import { DEER_ALERT, deerHours, type Deer } from "../../life/brain.ts";
 import { dayAt } from "../../sky/clock.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 const ACTIVITY = "Stalk a deer";
 const START = 12; // m from the deer where the crawl begins
-const EYES = 11.5; // m: a deer this near that stands with its head up could see the beaver move (DEER_ALERT is 10)
+const EYES = DEER_ALERT + 1.5; // m: a deer this near that stands with its head up could see the beaver move
 const LIMIT = 150; // s of creeping and freezing at most
 
 interface LifeDebug { animals: { deer: Deer[] }; touches: number }

@@ -5,7 +5,7 @@ import { POND, RIM, WATER_LEVEL, heightAt } from "../../world/terrain.ts";
 import { seeded } from "../../world/noise.ts";
 import { dayAt } from "../sky/clock.ts";
 import {
-  circling, deerHours, depthAt, makeBirds, makeElephant, stepElephant, type Elephant, type Keep, makeDeer, makeDucks, makeFlyers, makeFrogs, makeOwl, makeSchool, owlHours, shoreSpots, startle,
+  circling, DEER_ALERT, deerHours, depthAt, makeBirds, makeElephant, stepElephant, type Elephant, type Keep, makeDeer, makeDucks, makeFlyers, makeFrogs, makeOwl, makeSchool, owlHours, shoreSpots, startle,
   stepBirds, stepButterflies, stepDeer, stepDragonflies, stepDucks, stepFrogs, stepOwl, stepSchool, type Land, type Threat,
 } from "./brain.ts";
 
@@ -254,7 +254,7 @@ describe("deer and owl, by the hour", () => {
       const b = at(9, 0, true), seen = { up: false };
       const creep = (): Threat => {
         // Still while any deer near stands with its head up: a herd has many eyes.
-        const down = herd.every((o) => o.state === "away" || o.state === "walk" || Math.hypot(o.x - b.x, o.z - b.z) > 11.5 || (o.head > 0.7 && o.alert < 0.2));
+        const down = herd.every((o) => o.state === "away" || o.state === "walk" || Math.hypot(o.x - b.x, o.z - b.z) > DEER_ALERT + 1.5 || (o.head > 0.7 && o.alert < 0.2));
         const to = Math.hypot(d.x - b.x, d.z - b.z), step = down ? Math.min(0.4 / 30, Math.max(0, to - 0.5)) : 0;
         b.x += (d.x - b.x) / to * step; b.z += (d.z - b.z) / to * step;
         return { ...b, speed: down ? 0.4 : 0 };
