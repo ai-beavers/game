@@ -1,4 +1,4 @@
-// Sky watch: a day passing, the same hour for all in a shared world, the lantern at night, from the backpack and flashed, deer at dusk, rain and fog.
+// Sky watch: a day passing, the same hour for all in a shared world, the lantern at night, from the backpack and flashed, deer at dusk, rain and fog, a portal storm.
 import type { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { deerHours, type Deer } from "../../life/brain.ts";
@@ -187,6 +187,23 @@ export const skyWatch = (kit: Kit): Station[] => {
         s.setWeather("fog");
         await until(() => s.fog > 0.3, 12, "asked for fog, none came");
         await wait(3);
+      } finally { s.setWeather("auto"); }
+    }, "Sky watch"],
+    // A viewer's wish: now and then, out of heavy rain, a portal storm (GLOSSARY.md): violet clouds, a few glowing rings
+    // spinning open high over the clearing, a hum; then they close one after another and it passes into cloud
+    // (src/features/sky/weather.ts, portals.ts). Held here, then let go. It changes only the weather, so it plays live.
+    ["Portal storm", async () => {
+      const s = sky(), rings = () => stage.scene.getMeshByName("portal-rings") ?? skip("no portal rings");
+      try {
+        s.setWeather("portal");
+        await until(() => s.portal > 0.3, 12, `asked for a portal storm, its rings stay shut (${s.portal.toFixed(2)})`);
+        await until(() => rings().isEnabled(), 2, "the portal storm is open, but no rings are drawn");
+        await until(() => hudText("weather-kind").startsWith("Portal storm"), 3, `in a portal storm the HUD reads "${hudText("weather-kind")}"`);
+        await wait(4); // a look at the rings turning
+        expect(s.rain > 0.9, `in a portal storm the rain is only ${s.rain.toFixed(2)}`);
+        s.setWeather("auto");
+        await until(() => s.portal === 0 && !rings().isEnabled(), 40, `let go, the rings stay open (${s.portal.toFixed(2)})`);
+        expect(s.weather === "cloudy", `the portal storm passed into ${s.weather}, not cloud`);
       } finally { s.setWeather("auto"); }
     }, "Sky watch"],
   ];

@@ -14,3 +14,7 @@ test("clear weather is a sun by day and a moon by night; other weather its own s
   expect(skyLabel(23, "rain", 0.9)).toEqual({ time: "23:00", icon: "rain", text: "Rain" });
   expect(skyLabel(9, "fog", 0).text).toBe("Fog");
 });
+
+test("a portal storm reads as one, under the rain's sign", () => {
+  expect(skyLabel(14, "portal", 0)).toEqual({ time: "14:00", icon: "rain", text: "Portal storm" });
+});

@@ -5,9 +5,9 @@
 // (src/features/net); the Old Beaver's murmur (src/features/old-beaver); and a quiet tune that composes itself. With the camera under water all of it is muffled.
 // The one sound not made here is the Old Beaver's Voice: the server sends it as ElevenLabs makes it, and it plays through the same mix.
 //
-// The sky (game.sky, when the sky feature runs) drives the ambience: rain and wind follow its rain and wind, birds
-// sing by day and less in rain, frogs at dusk, crickets and the owl at night, the music goes quieter and lower at
-// night. Without it the day stays the tuned afternoon.
+// The sky (game.sky, when the sky feature runs) drives the ambience: rain and wind follow its rain and wind, a low hum
+// its portal storm, birds sing by day and less in rain, frogs at dusk, crickets and the owl at night, the music goes
+// quieter and lower at night. Without it the day stays the tuned afternoon.
 //
 //   createGame(canvas, [create])      starts at once where autoplay is allowed, else with the first key press or click
 //
@@ -19,7 +19,7 @@ import { gait } from "../../anim/index.ts";
 import { RUN_SPEED, WALK_SPEED } from "../../contracts.ts";
 import type { CreateFeature } from "../../game.ts";
 import { findWater, groundAt } from "./ground.ts";
-import { carried, createBeat, createLapping, createMix, createMusic, createNight, createRain, createWind, SPEECH } from "./mix.ts";
+import { carried, createBeat, createLapping, createMix, createMusic, createHum, createNight, createRain, createWind, SPEECH } from "./mix.ts";
 import { DANCE_BPM } from "../../contracts.ts";
 import { loudness } from "../dance-floor/rules.ts";
 import { rand, SOUNDS, type SoundName } from "./sounds.ts";
@@ -52,8 +52,8 @@ export const create: CreateFeature = (game) => {
     const shore = panner(mix.ambience, 0, world.waterLevel, 0);
     shore.refDistance = 1.5;
     const wind = createWind(ctx, mix.ambience), lapping = createLapping(ctx, shore), music = createMusic(ctx, mix.music);
-    const rain = createRain(ctx, mix.ambience, shore), night = createNight(ctx, mix.ambience, shore), beat = createBeat(ctx, mix.beat);
-    return { ctx, mix, panner, shore, wind, lapping, music, rain, night, beat, paused: false };
+    const rain = createRain(ctx, mix.ambience, shore), hum = createHum(ctx, mix.ambience), night = createNight(ctx, mix.ambience, shore), beat = createBeat(ctx, mix.beat);
+    return { ctx, mix, panner, shore, wind, lapping, music, rain, hum, night, beat, paused: false };
   }
 
   const apply = () => {
@@ -236,7 +236,7 @@ export const create: CreateFeature = (game) => {
     },
     update(dt) {
       if (!live) return;
-      const { ctx, shore, wind, lapping, music, rain, night } = live, now = ctx.currentTime;
+      const { ctx, shore, wind, lapping, music, rain, hum, night } = live, now = ctx.currentTime;
       if (live.paused !== stage.paused) { live.paused = stage.paused; apply(); }
       here.copyFrom(camera.position);
       forward.copyFrom(camera.getForwardRay().direction);
@@ -273,6 +273,7 @@ export const create: CreateFeature = (game) => {
       wind.update(now, sky?.wind ?? 0.25);
       lapping.update(now);
       rain.update(now, wet, 1 - smooth(4, 25, pond.distance));
+      hum.update(now, sky?.portal ?? 0);
       // Crickets as the dark comes, fewer in rain; frogs at dusk (and in the evening's first dark), more by the pond.
       night.update(now, smooth(0.4, 0.85, dark) * (1 - 0.7 * wet), evening ? Math.sin(Math.PI * smooth(0.15, 0.95, dark)) * (1 - 0.5 * wet) : 0);
       music.night(dark, now);
