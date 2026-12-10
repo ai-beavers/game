@@ -21,8 +21,8 @@ import { isEnabled } from "../../physics.ts";
 import { aroundHill } from "./way.ts";
 import { FALL, HOLD, RISE } from "../lantern/stow.ts";
 
-const STUCK_TIME = 2.5; // s: moving less than STUCK_MOVE in this long means something is in the way
-const STUCK_MOVE = 0.25;
+export const STUCK_TIME = 2.5; // s: moving less than STUCK_MOVE in this long means something is in the way
+export const STUCK_MOVE = 0.25; // m
 const JUMP_HOLD = 0.3; // s: Space held this long gives the full jump (let go early, it rises less)
 export const BITES = [[0.15, "shallow"], [0.8, "deep"]] as const; // how deep the Bite is when fell() looks at it
 const HOP = 1.5; // m: in fast mode a way to the next thing longer than this is jumped over (teleport), but the last metre

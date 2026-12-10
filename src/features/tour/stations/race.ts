@@ -3,12 +3,10 @@
 // the race card is gone.
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { LAPS } from "../../race/rules.ts";
-import { skip, type Kit } from "../kit.ts";
+import { skip, STUCK_MOVE, STUCK_TIME, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 type P = { x: number; z: number };
-/** s the canoe may move less than STUCK_MOVE m before it counts as held up: it gets going slowly, but not that slowly. */
-const STUCK = 2.5, STUCK_MOVE = 0.25;
 /** What the canoe and race features put on window for tools (src/features/canoe, src/features/race); only the part
  *  the tour needs. */
 interface CanoeDebug { place: P & { heading: number }; riding: boolean }
@@ -59,7 +57,7 @@ export const racing = (kit: Kit): Station[] => {
             expect(!wet(), "swam on the way: the canoe was left behind");
             expect(!abandoned(), "the race was abandoned in the canoe");
             if (aside > 0 && (aside -= dt) <= 0) { want.side = 0; since = 0; from = player.feet.clone(); }
-            if (aside > 0 || (since += dt) < STUCK) continue;
+            if (aside > 0 || (since += dt) < STUCK_TIME) continue;
             if (Vector3.Distance(player.feet, from) < STUCK_MOVE) {
               want.side = dodges % 2 ? -1 : 1;
               aside = 1.5 * (1 + (dodges++ >> 1));

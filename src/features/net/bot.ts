@@ -16,7 +16,7 @@
 //   bun src/features/net/bot.ts --idle --count 2 --radius 3 --at -1.5,-3     the old bots: walk in circles, jump, chat
 //   bun src/features/net/bot.ts "ws://localhost:5180/net?world=tour" --sit 6.4,3.27 --sit 2,1
 //                                                                 beavers sitting still there, on the pond or the
-//                                                                 ground, in the way (issue 236: a canoe held up by one)
+//                                                                 ground, in the way (of a canoe, say)
 //
 // --pace auto (default): busy while only bots are in, calm while a real player is (one the server could make host);
 // calm: walk, rest between jobs, fetch sticks and leave them at the dam, never build; busy: run and build.
@@ -108,7 +108,7 @@ function idleBot(n: number) {
 function sitter(n: number, x: number, z: number) {
   const net = connect(`${base} ${n + 1}`, () => {}), motion = newMotion();
   motion.low = "sit";
-  const y = Math.max(heightAt(x, z), LOWEST_POND - 0.08);
+  const y = Math.max(heightAt(x, z), LOWEST_POND - 0.08); // m: feet a little under the lowest water, so the body spans every level
   setInterval(() => { motion.time += dt; net.send({ t: "state", p: [x, y, z], f: 0, m: packMotion(motion), c: -1 }); }, 1000 * dt);
 }
 
