@@ -156,9 +156,17 @@ export interface Motion {
   stare?: { weight: number; yaw: number; pitch: number };
 }
 
+/** A foot of the beaver coming down on land as it is seen to (GLOSSARY.md): upright each foot, in a Bound the hind
+ *  pair as one and the front paws (paws) as a second, softer one, crawling each foot and each paw. at: s into the
+ *  time the pose covered when it came down, so a long picture's Footsteps keep their rhythm. */
+export interface Footstep { side: "L" | "R"; paws: boolean; at: number }
+
 export interface Animator {
   /** The pose for this moment. Keeps what it needs to blend from one moment to the next. */
   pose(motion: Motion, dt: number): Pose;
+  /** The Footsteps that came down during the last pose, in the order they did: none in the air, afloat, gliding,
+   *  standing or paused. */
+  readonly footsteps: readonly Footstep[];
 }
 
 // ---- the player ------------------------------------------------------------------------------------------------

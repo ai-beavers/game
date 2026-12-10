@@ -252,6 +252,10 @@ _Avoid_: emote, groove, party
 How the beaver runs on land: down on all fours, long and low, the hind feet pushing off together and the front paws landing between, the back humping and stretching with each stride. Walking it stays upright; it drops into a bound as it speeds up and rises again as it slows. Carrying a stick it runs upright. Running takes stamina.
 _Avoid_: gallop, sprint, dash
 
+**Footstep**:
+A foot of the beaver coming down on land as it is seen to, heard and leaving a little dust or splash there. Upright each foot is one footstep; in a Bound the hind feet landing together are one and the front paws after them a softer one, two to a bound.
+_Avoid_: step sound, footfall, tick
+
 **Double jump**:
 A second, smaller jump the beaver makes once while already in the air, with the same button as a jump. It comes back when the beaver lands or reaches the water. It takes the beaver a little higher than one jump, but never over a wall that keeps it out, like the shop's.
 _Avoid_: air jump, flip, hop
