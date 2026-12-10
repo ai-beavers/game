@@ -17,6 +17,7 @@ import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder.
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder.js";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
 import { ExtrudeShape } from "@babylonjs/core/Meshes/Builders/shapeBuilder.js";
+import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder.js";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer.js";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
 import { CHESTNUT } from "./coat.ts";
@@ -335,6 +336,58 @@ function makeRaccoonHood(scene: Scene, head: TransformNode) {
   return { raccoon, colourRaccoon };
 }
 
+// The Christmas outfit's hat, worn in the hat's place: a soft cone standing on the crown, a white fur brim round its
+// foot, its tip bent back and down behind with a white pompom on the end, the hat's highest point. One mesh with its
+// colours in the vertices, like the hat; the cone takes the look's hat colour, the brim and the pompom keep their white.
+// In the head bone's space, fitted to the coat's skull (0.21 m across, the crown 0.183 m up between the ears): the
+// brim sits round the crown where the felt hat's does, narrower than the skull and centred on it.
+const CHRISTMAS_FUR = new Color3(0.86, 0.84, 0.8); // a warm white, kept under the bloom's threshold at night
+const CHRISTMAS_FOOT = new Vector3(0, 0.188, 0.004); // the middle of the cone's foot, m
+const CHRISTMAS_BEND = new Vector3(0, 0.305, -0.012), CHRISTMAS_TIP = new Vector3(0, 0.268, -0.09); // the cone's line: up, then over and down behind
+const CHRISTMAS_RADIUS = { foot: 0.06, tip: 0.009 }; // m, the cone's thickness from its foot to its tip
+const CHRISTMAS_BRIM = { diameter: 0.128, thickness: 0.034 }; // m, the fur ring round the foot
+const CHRISTMAS_POMPOM = 0.03; // m, its radius
+
+function makeChristmasHat(scene: Scene, head: TransformNode) {
+  // The cone's line, a quadratic curve from the foot through the bend to the tip; it tapers along it, softly rounded.
+  const steps = 24, line = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
+    return CHRISTMAS_FOOT.scale(a).add(CHRISTMAS_BEND.scale(b)).add(CHRISTMAS_TIP.scale(c));
+  });
+  const radius = (i: number) => {
+    const t = i / steps;
+    return CHRISTMAS_RADIUS.tip + (CHRISTMAS_RADIUS.foot - CHRISTMAS_RADIUS.tip) * Math.pow(1 - t, 1.25);
+  };
+  const cone = paint(CreateTube("christmas hat cone", { path: line, radiusFunction: radius, tessellation: 16, cap: Mesh.CAP_ALL }, scene), Color3.White()); // its colour from the look
+  const brim = CreateTorus("christmas hat brim", { diameter: CHRISTMAS_BRIM.diameter, thickness: CHRISTMAS_BRIM.thickness, tessellation: 24 }, scene);
+  brim.bakeTransformIntoVertices(Matrix.Scaling(1, 0.85, 1).multiply(Matrix.Translation(CHRISTMAS_FOOT.x, CHRISTMAS_FOOT.y + 0.006, CHRISTMAS_FOOT.z)));
+  paint(brim, CHRISTMAS_FUR);
+  const pompom = CreateSphere("christmas hat pompom", { diameter: 2 * CHRISTMAS_POMPOM, segments: 10 }, scene);
+  pompom.bakeTransformIntoVertices(Matrix.Translation(CHRISTMAS_TIP.x, CHRISTMAS_TIP.y, CHRISTMAS_TIP.z));
+  paint(pompom, CHRISTMAS_FUR);
+  const coneVertices = cone.getTotalVertices();
+  const christmas = Mesh.MergeMeshes([cone, brim, pompom], true)!;
+  christmas.name = "christmas hat";
+  const cloth = new PBRMaterial("christmas hat cloth", scene);
+  cloth.albedoColor = Color3.White(); // times the vertex colours
+  cloth.metallic = 0;
+  cloth.roughness = 0.92;
+  christmas.material = cloth;
+  christmas.parent = head;
+  christmas.isPickable = false;
+  christmas.receiveShadows = true; // and so it throws them, as every part of the beaver does (src/light.ts)
+  christmas.onDisposeObservable.addOnce(() => cloth.dispose());
+  // The cone's vertices come first in the merged mesh: those take the look's colour.
+  const colours = Float32Array.from(christmas.getVerticesData(VertexBuffer.ColorKind)!);
+  christmas.setVerticesData(VertexBuffer.ColorKind, colours, true); // updatable from here on
+  const colourCone = (c: RGB) => {
+    for (let i = 0; i < coneVertices; i++) colours.set(c, i * 4);
+    christmas.updateVerticesData(VertexBuffer.ColorKind, colours);
+  };
+  christmas.setEnabled(false); // every beaver starts in its hat
+  return { christmas, colourCone };
+}
+
 export const loadBeaver: LoadBeaver = async (scene) => {
   const [asset, print] = await Promise.all([ImportMeshAsync(beaverGlb, scene, { pluginExtension: ".glb" }), shirtTexture(scene)]);
   for (const group of asset.animationGroups) { group.stop(); group.dispose(); }
@@ -355,16 +408,18 @@ export const loadBeaver: LoadBeaver = async (scene) => {
   const { hood, colourShell } = makeHood(scene, nodes.get("head")!);
   const { fish, colourBody } = makeFishHat(scene, nodes.get("head")!);
   const { raccoon, colourRaccoon } = makeRaccoonHood(scene, nodes.get("head")!);
+  const { christmas, colourCone } = makeChristmasHat(scene, nodes.get("head")!);
   const printed = shirtMat.albedoColor.clone();
   const copy = (l: Look): Look => ({ shirt: [...l.shirt], hat: [...l.hat], headwear: l.headwear ?? "felt" });
   let look = copy(DEFAULT_LOOK), headwear = true;
-  // The headwear switch (beaver.hat) and the look together: exactly one of the felt hat, the hood, the fish hat and
-  // the raccoon hood; none with it off.
+  // The headwear switch (beaver.hat) and the look together: exactly one of the felt hat, the hood, the fish hat, the
+  // raccoon hood and the Christmas hat; none with it off.
   const wearHeadwear = () => {
     hat.setEnabled(headwear && look.headwear === "felt");
     hood.setEnabled(headwear && look.headwear === "hood");
     fish.setEnabled(headwear && look.headwear === "fish");
     raccoon.setEnabled(headwear && look.headwear === "raccoon");
+    christmas.setEnabled(headwear && look.headwear === "christmas");
   };
   // Where the beaver sees from: the file's mark between its eyes, turned as the head bone is.
   const eyes = nodes.get("eyes")!;
@@ -410,7 +465,7 @@ export const loadBeaver: LoadBeaver = async (scene) => {
     set look(next) {
       look = copy(next);
       shirtMat.albedoColor.set(printed.r * look.shirt[0], printed.g * look.shirt[1], printed.b * look.shirt[2]);
-      ({ felt: colourFelt, hood: colourShell, fish: colourBody, raccoon: colourRaccoon })[look.headwear!](look.hat);
+      ({ felt: colourFelt, hood: colourShell, fish: colourBody, raccoon: colourRaccoon, christmas: colourCone })[look.headwear!](look.hat);
       wearHeadwear();
     },
     get coat(): RGB { return [calm.r, calm.g, calm.b]; },

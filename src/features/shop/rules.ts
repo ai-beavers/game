@@ -19,10 +19,10 @@ import { DEFAULT_LOOK, type Headwear, type RGB } from "../../contracts.ts";
 import { SWIM_SPEED } from "../../player/state.ts";
 import { BITE_TIME } from "../build/rules.ts";
 
-export type OutfitId = "classic" | "moss" | "sunset" | "fish" | "disco" | "raccoon" | "shark";
+export type OutfitId = "classic" | "moss" | "christmas" | "sunset" | "fish" | "disco" | "raccoon" | "shark";
 /** An Outfit: a matching shirt colour and hat colour, linear RGB 0 … 1, and its price in Experience. headwear: what
  *  it wears on the head: the felt hat, the Shark's hood (hat is then the hood's grey), the fish hat (hat is then the
- *  fish's body) or the raccoon hood (hat is then its shell's grey). An Outfit only changes how the beaver looks, never what it can do. */
+ *  fish's body), the raccoon hood (hat is then its shell's grey) or the Christmas hat (hat is then its cone's red). An Outfit only changes how the beaver looks, never what it can do. */
 export interface Outfit { id: OutfitId; name: string; price: number; shirt: RGB; hat: RGB; headwear: Headwear }
 
 /** The look every beaver has before it buys anything: free, always owned. Its colours are the beaver's own
@@ -31,6 +31,7 @@ export const DEFAULT: OutfitId = "classic";
 export const OUTFITS: readonly Outfit[] = [
   { id: "classic", name: "Classic", price: 0, shirt: DEFAULT_LOOK.shirt, hat: DEFAULT_LOOK.hat, headwear: "felt" },
   { id: "moss", name: "Moss", price: 10, shirt: [0.3, 0.55, 0.26], hat: [0.12, 0.26, 0.1], headwear: "felt" },
+  { id: "christmas", name: "Christmas", price: 20, shirt: [0.06, 0.26, 0.12], hat: [0.62, 0.03, 0.03], headwear: "christmas" }, // pine-green shirt, a red Christmas hat
   { id: "sunset", name: "Sunset", price: 25, shirt: [1, 0.42, 0.12], hat: [0.5, 0.1, 0.06], headwear: "felt" },
   { id: "fish", name: "Fish", price: 40, shirt: [0.08, 0.42, 0.4], hat: [0.3, 0.33, 0.22], headwear: "fish" }, // pond-water teal, a roach's olive-silver
   { id: "disco", name: "Disco", price: 50, shirt: [0.85, 0.2, 0.75], hat: [0.95, 0.68, 0.12], headwear: "felt" },
