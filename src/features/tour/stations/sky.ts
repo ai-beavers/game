@@ -1,4 +1,8 @@
 // Sky watch: a day passing, the same hour for all in a shared world, the lantern at night, from the backpack and flashed, deer at dusk, rain and fog, snow.
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh.js";
+import type { Control } from "@babylonjs/gui/2D/controls/control.js";
+import type { Rectangle } from "@babylonjs/gui/2D/controls/rectangle.js";
+import type { TextBlock } from "@babylonjs/gui/2D/controls/textBlock.js";
 import type { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { deerHours, type Deer } from "../../life/brain.ts";
@@ -7,6 +11,14 @@ import { dayAt } from "../../sky/clock.ts";
 import { hourAt } from "../../sky/day.ts";
 import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
+
+/** Whether this HUD control draws anything itself: not a box that only lays others out, not an empty line. */
+const paints = (c: Control) => {
+  const kind = c.getClassName();
+  if (kind === "TextBlock") return !!(c as TextBlock).text;
+  if (kind === "Rectangle") return !!(c as Rectangle).background || (c as Rectangle).thickness > 0;
+  return !["Container", "StackPanel", "Grid"].includes(kind);
+};
 
 export const skyWatch = (kit: Kit): Station[] => {
   const { player, world, stage, beaver, live, fast, wait, until, walkTo, flat, expect, sky, hudText, key } = kit;
@@ -196,28 +208,50 @@ export const skyWatch = (kit: Kit): Station[] => {
       try {
         s.setWeather("cloudy"); // bare ground under nearly the snow's light, whatever the sky was doing
         await wait(1);
-        const before = await whiteness();
+        const spots = bareGround();
+        expect(spots.length >= 6, `only ${spots.length} spots of bare ground in sight to see snow on`);
+        const before = await whiteness(spots);
         s.setWeather("snow");
         await until(() => s.snow > 0.3, 12, "asked for snow, none fell");
         await until(() => s.cover > 0.9, 30, `snow falls, the ground stays bare (cover ${s.cover.toFixed(2)})`);
         await until(() => !!stage.scene.getMeshByName("snow")?.isEnabled(), 2, "snow falls, no flakes are drawn");
         await until(() => hudText("weather-kind") === "Snow", 2, `snow falls, the HUD reads "${hudText("weather-kind")}"`);
-        const after = await whiteness();
+        const after = await whiteness(spots);
         expect(after > before + 0.12, `snow lies, but the ground is no whiter: ${before.toFixed(2)} before, ${after.toFixed(2)} now`);
         await wait(4); // a look at it
       } finally { s.setWeather("auto"); }
     }, "Sky watch"],
   ];
 
-  /** How white the picture is low on the screen, left and right of the beaver: its brightness times how grey it is
-   *  (min / max of the channels), so bright snow scores high, and green grass or moonlit grass in the dark low. */
-  function whiteness() {
-    const { scene } = stage, engine = scene.getEngine();
+  /** Pixels low in the picture that show the clearing's own ground above the pond's edge, where the cover settles
+   *  (src/features/sky/cover.ts): the first thing drawn under each is the ground mesh, not the beaver, a rock, a stall
+   *  or a board that is not pickable, and no HUD control is drawn over it (the HUD is in the picture read back). */
+  function bareGround() {
+    const { scene } = stage, engine = scene.getEngine(), scale = engine.getHardwareScalingLevel(), eye = scene.activeCamera ?? stage.camera;
+    const drawn = (m: AbstractMesh) => m.isEnabled() && m.isVisible && m.visibility > 0 && (m.layerMask & eye.layerMask) !== 0;
+    const shown = (c: Control | null): boolean => !c || (c.isVisible && c.alpha > 0 && shown(c.parent));
+    const hud = stage.hud.getDescendants(false).filter(c => paints(c) && shown(c)).map(c => c.transformedMeasure);
+    const under = (x: number, y: number) => hud.some(m => x >= m.left && x <= m.left + m.width && y >= m.top && y <= m.top + m.height);
+    const w = engine.getRenderWidth(), h = engine.getRenderHeight(), spots: [number, number][] = [];
+    for (let row = 0.06; row < 0.4; row += 0.04) for (let col = 0.04; col < 0.97; col += 0.04) {
+      const x = Math.round(w * col), y = Math.round(h * (1 - row)), hit = scene.pick(x * scale, y * scale, drawn);
+      if (!under(x, y) && hit.pickedMesh?.name === "ground" && hit.pickedPoint && hit.pickedPoint.y > world.waterLevel + 0.4) spots.push([x, h - 1 - y]);
+    }
+    return spots;
+  }
+
+  /** How white the picture is at these pixels (from the bottom left): its brightness times how grey it is (min / max of
+   *  the channels), both in the colour of the sky's light on the ground (divided by it, its strongest channel 1): white
+   *  is what gives that light back unchanged. So snow scores high by day and under the moon's blue light too, green
+   *  grass low, and moonlit grass in the dark low. */
+  function whiteness(spots: [number, number][]) {
+    const { scene } = stage, engine = scene.getEngine(), light = scene.getLightByName("skylight");
+    if (!light) throw new Error("no sky light to see the snow in");
     return new Promise<number>(done => scene.onAfterRenderObservable.addOnce(() => {
-      const w = engine.getRenderWidth(), h = engine.getRenderHeight();
-      void engine.readPixels(0, Math.round(h * 0.12), w, 1, true, false).then(view => {
-        const px = view as Uint8Array, at = [0.08, 0.2, 0.32, 0.68, 0.8, 0.92].map(f => {
-          const i = Math.round(w * f) * 4, r = px[i]!, g = px[i + 1]!, b = px[i + 2]!;
+      const { r, g, b } = light.diffuse, w = engine.getRenderWidth(), tint = [r, g, b].map(c => Math.max(c, 1e-3) / Math.max(r, g, b, 1e-3));
+      void engine.readPixels(0, 0, w, engine.getRenderHeight(), true, false).then(view => {
+        const px = view as Uint8Array, at = spots.map(([x, y]) => {
+          const i = (y * w + x) * 4, [r, g, b] = [0, 1, 2].map(k => Math.min(255, px[i + k]! / tint[k]!)) as [number, number, number];
           return (r + g + b) / 765 * Math.min(r, g, b) / Math.max(1, r, g, b);
         });
         done(at.reduce((a, b) => a + b, 0) / at.length);
