@@ -14,22 +14,26 @@
 //   bun src/features/net/bot.ts                                   one bot on ws://localhost:5180/net
 //   bun src/features/net/bot.ts ws://192.168.1.20:5180/net --count 3 --name Bot --pace auto --quiet
 //   bun src/features/net/bot.ts --idle --count 2 --radius 3 --at -1.5,-3     the old bots: walk in circles, jump, chat
+//   bun src/features/net/bot.ts "ws://localhost:5180/net?world=tour" --sit 6.4,3.27 --sit 2,1
+//                                                                 beavers sitting still there, on the pond or the
+//                                                                 ground, in the way (of a canoe, say)
 //
 // --pace auto (default): busy while only bots are in, calm while a real player is (one the server could make host);
 // calm: walk, rest between jobs, fetch sticks and leave them at the dam, never build; busy: run and build.
 // Working bots say a short line in the chat when they finish the dam, the lodge or the cache, and hello to a real
 // player they look at; idle ones a line from LINES every 12–25 s (--quiet: never). Ctrl-C ends them.
 import { RUN_SPEED, WALK_SPEED } from "../../contracts.ts";
-import { BASIN, heightAt, POND } from "../../world/terrain.ts";
+import { BASIN, heightAt, POND, WATER_LEVEL } from "../../world/terrain.ts";
 import { BREATH, DROP_TIME, newDive, newMotion, newSlap, newSteering, PICKUP_TIME, steer, stepDive, stepSlap, trackMotion, type ActionState } from "../../player/state.ts";
 import { newStamina, stepStamina } from "../../player/stamina.ts";
-import { apply, BITE_TIME, BITES_TO_SPLIT, CACHE, live, LODGE, newState, REGROW, SLOTS, STICKS, used, type BuildChange } from "../build/rules.ts";
+import { apply, BITE_TIME, BITES_TO_SPLIT, CACHE, live, LODGE, newState, pondLevel, REGROW, SLOTS, STICKS, used, type BuildChange } from "../build/rules.ts";
 import { atPile, decide, milestone, overdue, yields, type Job, type Loose, type Other, type Seen, type Spot } from "./botmind.ts";
 import { heading, loadWorld, type BotWorld } from "./botworld.ts";
 import { ACTIONS, CRATES, packMotion, PIECES, replay, SEND_RATE, WOOD, type ClientMessage, type ServerMessage } from "./protocol.ts";
 
 const LINES = ["Hello!", "Nice pond.", "Anyone seen a good stick?", "I am building a dam.", "Race you to the hill!", "Brr, the water is cold."];
 const JUMP_SPEED = 4.8, GRAVITY = 18;
+const LOWEST_POND = pondLevel(WATER_LEVEL, 0); // m: the pond's level with no stick in the dam
 // As src/player/index.ts and src/features/build/index.ts have them (not exported there).
 const ACCEL = 6, BRAKE = 9, SWIM_SPEED = 0.5, SWIM_ACCEL = 2, FLOAT_DEPTH = 0.45, HOLD_DEPTH = 0.3, BUILD_TIME = 1.3, GRACE = 5;
 const DIVE_SPEED = 0.6, DIVE_TOP = 0.62, HEAD_UNDER = 0.5, RISE = 0.9;
@@ -43,6 +47,8 @@ const option = (name: string, fallback: string) => {
 };
 const flag = (name: string) => args.includes(`--${name}`) ? (args.splice(args.indexOf(`--${name}`), 1), true) : false;
 const quiet = flag("quiet"), idle = flag("idle");
+const sits: [number, number][] = [];
+for (let at = args.indexOf("--sit"); at >= 0; at = args.indexOf("--sit")) sits.push(args.splice(at, 2)[1]!.split(",").map(Number) as [number, number]);
 const count = Number(option("count", "1")), base = option("name", "Bot"), radius = Number(option("radius", "3"));
 const pace = option("pace", "auto");
 if (!["auto", "calm", "busy"].includes(pace)) throw new Error(`--pace is auto, calm or busy, not ${pace}`);
@@ -93,6 +99,17 @@ function idleBot(n: number) {
       }
     }
   }, 1000 * dt);
+}
+
+// ---- beavers sitting still: in the way of whoever comes by ----------------------------------------------------------
+
+/** Sits at x, z: on the ground, or over the pond at its level (from the lowest pond's to the full one's: the body
+ *  reaches through either, as a beaver afloat or in a canoe does). */
+function sitter(n: number, x: number, z: number) {
+  const net = connect(`${base} ${n + 1}`, () => {}), motion = newMotion();
+  motion.low = "sit";
+  const y = Math.max(heightAt(x, z), LOWEST_POND - 0.08); // m: feet a little under the lowest water, so the body spans every level
+  setInterval(() => { motion.time += dt; net.send({ t: "state", p: [x, y, z], f: 0, m: packMotion(motion), c: -1 }); }, 1000 * dt);
 }
 
 /** The socket, opened again 2 s after it closes. */
@@ -451,7 +468,12 @@ function workBot(n: number, world: BotWorld) {
 }
 
 if (import.meta.main) {
-  const world = idle ? undefined : await loadWorld();
-  for (let n = 0; n < count; n++) if (world) workBot(n, world); else idleBot(n);
-  console.log(`${count} ${idle ? "idle " : ""}bot(s) on ${url}${idle ? "" : `, pace ${pace}`}`);
+  if (sits.length) {
+    sits.forEach(([x, z], n) => sitter(n, x, z));
+    console.log(`${sits.length} sitting bot(s) on ${url}`);
+  } else {
+    const world = idle ? undefined : await loadWorld();
+    for (let n = 0; n < count; n++) if (world) workBot(n, world); else idleBot(n);
+    console.log(`${count} ${idle ? "idle " : ""}bot(s) on ${url}${idle ? "" : `, pace ${pace}`}`);
+  }
 }
