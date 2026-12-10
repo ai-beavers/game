@@ -42,6 +42,10 @@ _Avoid_: construction zone, build area
 One turn of sun and moon over the clearing, twelve minutes of play. Everyone in the same world is at the same hour of it; a player alone keeps their own.
 _Avoid_: time, daytime, cycle
 
+**Portal storm**:
+A rare spell of weather that only ever follows rain: the clouds turn violet and a few glowing rings spin open high over the clearing, humming, then close again as the storm passes into cloud. It looks like the end of the world but harms no one and changes nothing, and nothing comes through the rings. Like all weather, each player's is their own.
+_Avoid_: cataclysm, apocalypse, event, rift
+
 **Stick**:
 A piece of wood the beaver can carry and build with. Every tree gnawed into wood yields sticks.
 _Avoid_: log, branch, wood item

@@ -12,6 +12,7 @@ import { newClock, START, type Clock } from "./day.ts";
 import { createDome } from "./dome.ts";
 import { coverGround } from "./cover.ts";
 import { makeFireflies, makeMist, makeRain, makeSnow } from "./effects.ts";
+import { makePortals } from "./portals.ts";
 import { holdWeather, KINDS, newWeather, releaseWeather, stepWeather, type Kind } from "./weather.ts";
 
 /** The clock (day.ts): its own day, or, in a shared world, the server's (follow, set by src/features/net). */
@@ -22,11 +23,15 @@ export interface SkyState extends Omit<Clock, "step"> {
   weather: Kind; clouds: number; rain: number; fog: number; wind: number; wet: number;
   /** 0 … 1: how hard the snow falls, and how white it has made the ground and the meadow. */
   snow: number; cover: number;
+  /** 0 … 1: how far the portal storm's rings are open (for show only: nothing in play reads it). */
+  portal: number;
   setWeather(kind: Kind | "auto"): void;
 }
 
 const WHITE = Color3.White();
 const DAY_HORIZON = new Color3(0.76, 0.86, 0.92), DUSK = new Color3(0.86, 0.46, 0.26);
+/** The air of a portal storm. */
+const STORM = new Color3(0.42, 0.3, 0.6);
 const NIGHT = new Color3(0.054, 0.079, 0.155), GREY = new Color3(0.53, 0.59, 0.65), MOONLIT = new Color3(0.46, 0.58, 0.95);
 /** The snowflakes' colour by day. */
 const FLAKE = new Color3(0.9, 0.92, 0.95);
@@ -48,13 +53,14 @@ export const create: CreateFeature = game => {
   // Onto the clock itself, so its hour and running stay what it says.
   const state: SkyState = Object.assign(clock, {
     dark: 0, golden: 0, weather: weather.kind, clouds: weather.clouds, rain: weather.rain, fog: weather.fog, wind: weather.wind, wet: weather.wet,
-    snow: weather.snow, cover: weather.cover,
+    snow: weather.snow, cover: weather.cover, portal: weather.portal,
     setWeather(kind: Kind | "auto") { if (kind === "auto") releaseWeather(weather); else if (KINDS.includes(kind)) holdWeather(weather, kind); },
   });
   game.sky = state;
   Object.assign(window, { sky: state });
 
   const water = waterOf(scene), rain = makeRain(scene), snow = makeSnow(scene), mist = makeMist(scene), fireflies = makeFireflies(scene), dome = createDome(scene);
+  const portals = makePortals(scene);
   const ground = scene.getMeshByName("ground")?.material;
   const dry = ground instanceof StandardMaterial ? ground.diffuseColor.clone() : null;
   const cover = ground instanceof StandardMaterial ? coverGround(ground) : null, blades = coverOf(scene);
@@ -74,8 +80,10 @@ export const create: CreateFeature = game => {
     const day = dayAt(state.hour), { clouds, fog, wet } = weather;
     Color3.LerpToRef(DAY_HORIZON, DUSK, day.golden, horizon);
     Color3.LerpToRef(horizon, GREY, Math.min(1, clouds * 0.8 + fog * 0.45), horizon);
+    Color3.LerpToRef(horizon, STORM, weather.portal * 0.35, horizon);
     Color3.LerpToRef(horizon, NIGHT, day.night, horizon);
-    dome.update(day, horizon, clouds, fog, Math.min(1, day.mist + fog * 0.45), drift, time);
+    dome.update(day, horizon, clouds, fog, Math.min(1, day.mist + fog * 0.45), drift, time, weather.portal);
+    portals(time, weather.portal);
     // The golden hour under a clear sky: the air glows towards the low sun and layers the far trees, the shadows
     // turn blue and the sunlit side warm.
     const clear = (1 - clouds) * (1 - fog), golden = goldenHour(day, clouds, fog);
@@ -119,7 +127,7 @@ export const create: CreateFeature = game => {
     snow(time, weather.snow * flakes, wind, (scene.activeCamera ?? game.stage.camera).position, water?.level ?? game.world.waterLevel, flake);
     mist(time, Math.min(1, day.mist + fog * 0.45), game.world.waterLevel, horizon);
     fireflies(time, day.dark * (1 - weather.rain) * (1 - weather.snow) * (1 - fog * 0.7), game.world.waterLevel);
-    Object.assign(state, { dark: day.dark, golden, weather: weather.kind, clouds, fog, rain: weather.rain, wind: weather.wind, wet, snow: weather.snow, cover: weather.cover });
+    Object.assign(state, { dark: day.dark, golden, weather: weather.kind, clouds, fog, rain: weather.rain, wind: weather.wind, wet, snow: weather.snow, cover: weather.cover, portal: weather.portal });
   }
   update();
   return {

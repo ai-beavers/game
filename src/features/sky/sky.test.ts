@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { ENVIRONMENT, EXPOSURE, SUN_COLOR, SUN_DIRECTION, SUN_INTENSITY } from "../../light.ts";
 import { dayAt, goldenHour, START } from "./clock.ts";
 import { newClock } from "./day.ts";
-import { holdWeather, newWeather, nextKind, stepWeather } from "./weather.ts";
+import { holdWeather, newWeather, nextKind, releaseWeather, stepWeather } from "./weather.ts";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -134,11 +134,20 @@ describe("weather", () => {
     for (let i = 0; i < 500; i++) {
       expect(nextKind("fair", random)).not.toBe("rain");
       expect(nextKind("fog", random)).toBe("fair");
-      expect(nextKind("rain", random)).toBe("cloudy");
+      expect(["cloudy", "portal"]).toContain(nextKind("rain", random));
+      expect(nextKind("portal", random)).toBe("cloudy");
+      for (const kind of ["fair", "cloudy", "fog"] as const) expect(nextKind(kind, random)).not.toBe("portal");
     }
   });
+  test("a portal storm follows rain now and then, but seldom", () => {
+    const random = seeded(11);
+    let portal = 0;
+    for (let i = 0; i < 4000; i++) if (nextKind("rain", random) === "portal") portal++;
+    expect(portal).toBeGreaterThan(600);
+    expect(portal).toBeLessThan(1400);
+  });
   test("snow comes only out of clouds, rarer than rain, and turns only back into clouds", () => {
-    const random = seeded(11), after = { fair: 0, fog: 0, rain: 0, cloudy: 0, snow: 0 };
+    const random = seeded(11), after = { fair: 0, fog: 0, rain: 0, cloudy: 0, snow: 0, portal: 0 };
     for (let i = 0; i < 3000; i++) {
       expect(nextKind("fair", random)).not.toBe("snow");
       expect(nextKind("fog", random)).not.toBe("snow");
@@ -166,6 +175,42 @@ describe("weather", () => {
     }
     expect(w.rain).toBe(0);
     expect(w.wet).toBeGreaterThan(0.7);
+  });
+  test("the portals open only once clouds and rain are nearly full", () => {
+    const w = holdWeather(newWeather(), "fair");
+    w.kind = "portal";
+    let openedAt = -1;
+    for (let t = 0; t < 200; t += 0.1) {
+      stepWeather(w, 0.1, Math.random);
+      if (w.portal > 0 && openedAt < 0) {
+        openedAt = t;
+        expect(w.clouds).toBeGreaterThan(0.9);
+        expect(w.rain).toBeGreaterThan(0.9);
+      }
+    }
+    expect(openedAt).toBeGreaterThan(0);
+    expect(w.portal).toBe(1);
+    expect(w.wind).toBeGreaterThanOrEqual(0.85);
+  });
+  test("the portals close before the rain eases, and the storm passes into cloud", () => {
+    const w = holdWeather(newWeather(), "portal");
+    releaseWeather(w);
+    let closedAt = -1, t = 0;
+    for (; t < 120 && w.rain > 0; t += 0.1) {
+      stepWeather(w, 0.1, Math.random);
+      if (w.rain < 1) expect(w.portal).toBe(0);
+      if (w.portal === 0 && closedAt < 0) closedAt = t;
+    }
+    expect(w.kind).toBe("cloudy");
+    expect(closedAt).toBeGreaterThan(0);
+    expect(closedAt).toBeLessThan(40); // let go, the held storm passes soon
+    expect(w.rain).toBe(0);
+  });
+  test("holding a portal storm opens it at once", () => {
+    const w = holdWeather(newWeather(), "portal");
+    expect(w).toMatchObject({ kind: "portal", portal: 1, rain: 1, clouds: 1, wet: 1 });
+    holdWeather(w, "fair");
+    expect(w.portal).toBe(0);
   });
   test("snow falls only once the clouds have closed, and they stay closed until it has stopped", () => {
     const w = holdWeather(newWeather(), "fair");
@@ -215,7 +260,7 @@ describe("weather", () => {
   test("runs through every kind over a long time", () => {
     const w = newWeather(), random = seeded(3), seen = new Set<string>();
     for (let t = 0; t < 4 * 3600; t += 0.5) { stepWeather(w, 0.5, random); seen.add(w.kind); }
-    expect([...seen].sort()).toEqual(["cloudy", "fair", "fog", "rain", "snow"]);
+    expect([...seen].sort()).toEqual(["cloudy", "fair", "fog", "portal", "rain", "snow"]);
   });
 });
 

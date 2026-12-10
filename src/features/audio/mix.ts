@@ -4,7 +4,7 @@
 //   const mix = createMix(ctx);              mix.steps / sfx / ambience / music: connect sounds here
 //   mix.master.gain.value = 0.7;             volume, before the limiter: at any volume the peaks stay under -1 dBFS
 //   const wind = createWind(ctx, mix.ambience);   wind.update(ctx.currentTime, strength) every frame or so
-//   rain.update(now, rain, nearWater) · night.update(now, crickets, frogs) · music.night(dark, now)
+//   rain.update(now, rain, nearWater) · hum.update(now, portal) · night.update(now, crickets, frogs) · music.night(dark, now)
 //   mix.under(cameraUnderWater, now)         muffles the whole mix and brings up the hum of the pond
 //   mix.speech(now, until, depth)            someone speaks real words: ambience and music step back until then
 //   const beat = createBeat(ctx, mix.beat);  beat.update(now, beats, gain): the Dance floor's beat, scheduled ahead
@@ -225,6 +225,29 @@ export function createRain(ctx: BaseAudioContext, out: AudioNode, water: AudioNo
       }
       ticks.gain.setTargetAtTime(0.35 * Math.sqrt(level), now, 1);
       plips.gain.setTargetAtTime(0.7 * Math.sqrt(level) * near, now, 1);
+    },
+  };
+}
+
+/** The portal storm's hum (GLOSSARY.md): a low, slowly beating drone of a few detuned tones around the listener,
+ *  under the rain. update(now, portal 0 … 1): it swells as the rings open and dies away as they close; silent at 0. */
+export function createHum(ctx: BaseAudioContext, out: AudioNode) {
+  const gain = ctx.createGain(), f = ctx.createBiquadFilter();
+  f.type = "lowpass"; f.frequency.value = 220; f.Q.value = 0.7;
+  gain.gain.value = 0;
+  f.connect(gain).connect(out);
+  // A fifth over 55 Hz, each a little out of tune with its pair: a slow beat, never a pulse.
+  for (const [hz, pan, level] of [[55, -0.5, 1], [55.4, 0.5, 1], [82.5, -0.3, 0.6], [83.1, 0.3, 0.6], [110.2, 0, 0.25]] as const) {
+    const osc = ctx.createOscillator(), g = ctx.createGain(), panner = ctx.createStereoPanner();
+    osc.type = "triangle"; osc.frequency.value = hz;
+    g.gain.value = level; panner.pan.value = pan;
+    osc.connect(g).connect(panner).connect(f);
+    osc.start(ctx.currentTime);
+  }
+  return {
+    update(now: number, portal: number) {
+      gain.gain.setTargetAtTime(0.03 * portal, now, 1.5);
+      f.frequency.setTargetAtTime(160 + 160 * portal, now, 2); // it opens up as the rings do
     },
   };
 }
