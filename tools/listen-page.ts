@@ -6,7 +6,7 @@
 //   await listen.scene("rain")   → the same for a whole scene
 //   listen.recipes, listen.scenes                          the names
 import { DANCE_BPM } from "../src/contracts.ts";
-import { createBeat, createLapping, createMix, createMusic, createNight, createRain, createWind, type Mix } from "../src/features/audio/mix.ts";
+import { createBeat, createLapping, createMix, createMusic, createHum, createNight, createRain, createWind, type Mix } from "../src/features/audio/mix.ts";
 import { SOUNDS, type SoundName } from "../src/features/audio/sounds.ts";
 
 const RATE = 48000;
@@ -102,16 +102,17 @@ function world(ctx: BaseAudioContext, mix: Mix, music: boolean, dance = 0) {
   const shore = placed(ctx, mix.ambience, 5) as PannerNode;
   shore.refDistance = 1.5;
   const wind = createWind(ctx, mix.ambience), lapping = createLapping(ctx, shore), tune = createMusic(ctx, mix.music);
-  const rain = createRain(ctx, mix.ambience, shore), night = createNight(ctx, mix.ambience, shore);
+  const rain = createRain(ctx, mix.ambience, shore), hum = createHum(ctx, mix.ambience), night = createNight(ctx, mix.ambience, shore);
   tune.set(music, 0);
   const beat = createBeat(ctx, mix.beat);
   let bird = 3, owl = 4;
   const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  return (now: number, dt: number, sky: { dark: number; rain: number; wind: number; evening?: boolean }) => {
+  return (now: number, dt: number, sky: Sky) => {
     const { dark, rain: wet } = sky;
     wind.update(now, sky.wind);
     lapping.update(now);
     rain.update(now, wet, 0.8);
+    hum.update(now, sky.portal ?? 0);
     night.update(now, smooth(0.4, 0.85, dark) * (1 - 0.7 * wet), sky.evening ? Math.sin(Math.PI * smooth(0.15, 0.95, dark)) * (1 - 0.5 * wet) : 0);
     tune.night(dark, now);
     tune.update(now);
@@ -129,9 +130,11 @@ function world(ctx: BaseAudioContext, mix: Mix, music: boolean, dance = 0) {
   };
 }
 
+/** The sky as index.ts reads it from game.sky: portal is the portal storm's amount. */
+type Sky = { dark: number; rain: number; wind: number; evening?: boolean; portal?: number };
 type Play = (name: SoundName, t: number, amount?: number, distance?: number) => void;
 interface Scene {
-  seconds: number; music?: boolean; sky?: (now: number) => { dark: number; rain: number; wind: number; evening?: boolean }; events?: (play: Play) => void;
+  seconds: number; music?: boolean; sky?: (now: number) => Sky; events?: (play: Play) => void;
   /** The Dance floor's beat, as loud as rules.ts loudness says for where the beaver stands: 1 on the floor. */
   dance?: number;
   /** Seconds from … to: the camera under water (mix.under). */
@@ -149,6 +152,8 @@ export const SCENES: Record<string, Scene> = {
   noonQuiet: { seconds: 20, music: false },
   /** Hard rain and wind, the beaver walking. */
   rain: { seconds: 20, sky: () => ({ dark: 0.3, rain: 1, wind: 0.7 }), events: (play) => walk(play, 4, 10) },
+  /** A portal storm at its height: hard rain, the strongest wind, the hum. */
+  portal: { seconds: 20, sky: () => ({ dark: 0.3, rain: 1, wind: 1, portal: 1 }) },
   /** A strong wind, dry. */
   wind: { seconds: 20, sky: () => ({ dark: 0.1, rain: 0, wind: 0.8 }) },
   /** Deep night: crickets, the owl, the music low; frogs in the evening's first dark. */

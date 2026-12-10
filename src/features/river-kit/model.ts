@@ -89,6 +89,7 @@ export async function loadKit(scene: Scene) {
   const fur = createCoat(body, body.material as PBRMaterial, LAYERS);
   fur.coat.dressed = false; // no shirt to keep the fur under
   fur.coat.fine = FINE;
+  fur.coat.regions = 0; // its own body, not beaver.glb's: one coat all over
   fur.coat.guard = 0.35; // of the paling to the tips: the coat is the reference picture, which is not pale
   body.receiveShadows = true; // and so it throws them (src/light.ts)
   body.isPickable = false;

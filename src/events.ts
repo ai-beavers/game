@@ -3,9 +3,9 @@
 //
 //   game.events.on("land", ({ place, speed }) => puff(place, speed));
 //
-// watch() derives them from the player's Motion once per physics step.
+// watch() derives most of them from the player's Motion once per physics step; src/game.ts emits `footstep` each
+// picture, from the animator's pose.
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import { gait } from "./anim/index.ts";
 import type { Action, Motion } from "./contracts.ts";
 import type { BuildChange } from "./features/build/rules.ts";
 import type { Told } from "./features/old-beaver/rules.ts";
@@ -13,8 +13,9 @@ import type { TopRow } from "./features/top-ten/rules.ts";
 import { slapHits } from "./player/state.ts";
 
 export interface GameEvents {
-  /** A foot comes down while walking or running. */
-  footstep: { place: Vector3; side: "L" | "R"; speed: number };
+  /** A Footstep (GLOSSARY.md): a foot of the local beaver comes down on land in its pose, as the animator tells
+   *  (src/game.ts emits it each picture); paws: the front paws, softer; at: s into the picture's time it came down. */
+  footstep: { place: Vector3; side: "L" | "R"; paws: boolean; at: number; speed: number };
   /** Leaves the ground upwards. */
   jump: { place: Vector3 };
   /** Touches down; speed is how fast it fell, m/s. */
@@ -38,6 +39,9 @@ export interface GameEvents {
   /** The Canoe elephant noticed the beaver (src/features/life): he stopped, raised his trunk and trumpeted; place is
    *  his, on the water. */
   trumpet: { place: Vector3 };
+  /** A stalk worked (src/features/life): the beaver crept up on a deer in a crawl and touched its flank; the deer
+   *  bounds off, the herd after it. place: the deer's, at its back. Only this beaver's deer. */
+  deerTouched: { place: Vector3 };
   // From the build feature (src/features/build). `tree` is the index in World.trees.
   /** One bite into a tree; progress 0 … 1 towards its fall (standing) or towards breaking it into wood (lying). */
   gnaw: { place: Vector3; tree: number; progress: number };
@@ -142,7 +146,7 @@ const DOUBLE_RISE = 1.5;
 
 /** Returns a function to call once per physics step, after the player's step. */
 export function watch(motion: Motion, feet: Vector3, events: Events) {
-  let before = { ...motion }, steps = 0, side: "L" | "R" = "L";
+  let before = { ...motion };
   return () => {
     const place = feet.clone();
     if (before.grounded && !motion.grounded && motion.vertical > 0.5) events.emit("jump", { place });
@@ -158,13 +162,6 @@ export function watch(motion: Motion, feet: Vector3, events: Events) {
     if (before.carrying && !motion.carrying && motion.action !== "build" && before.action !== "build") events.emit("drop", { place });
     if (motion.action !== before.action && motion.action !== "none") events.emit("action", { place, action: motion.action });
     if (slapHits(before, motion)) events.emit("tailSlap", { place, water: motion.swimming >= 0.5 });
-    // One footstep per half stride, counted in the stride the animator uses at this speed.
-    if (motion.grounded) steps += (motion.distance - before.distance) / (gait(motion.speed, motion.anger).cycle / 2);
-    if (steps >= 1) {
-      steps %= 1;
-      events.emit("footstep", { place, side, speed: motion.speed });
-      side = side === "L" ? "R" : "L";
-    }
     before = { ...motion };
   };
 }

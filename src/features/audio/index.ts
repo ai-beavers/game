@@ -5,9 +5,9 @@
 // (src/features/net); the Old Beaver's murmur (src/features/old-beaver); and a quiet tune that composes itself. With the camera under water all of it is muffled.
 // The one sound not made here is the Old Beaver's Voice: the server sends it as ElevenLabs makes it, and it plays through the same mix.
 //
-// The sky (game.sky, when the sky feature runs) drives the ambience: rain and wind follow its rain and wind, birds
-// sing by day and less in rain, frogs at dusk, crickets and the owl at night, the music goes quieter and lower at
-// night. Without it the day stays the tuned afternoon.
+// The sky (game.sky, when the sky feature runs) drives the ambience: rain and wind follow its rain and wind, a low hum
+// its portal storm, birds sing by day and less in rain, frogs at dusk, crickets and the owl at night, the music goes
+// quieter and lower at night. Without it the day stays the tuned afternoon.
 //
 //   createGame(canvas, [create])      starts at once where autoplay is allowed, else with the first key press or click
 //
@@ -19,7 +19,7 @@ import { gait } from "../../anim/index.ts";
 import { RUN_SPEED, WALK_SPEED } from "../../contracts.ts";
 import type { CreateFeature } from "../../game.ts";
 import { findWater, groundAt } from "./ground.ts";
-import { carried, createBeat, createLapping, createMix, createMusic, createNight, createRain, createWind, SPEECH } from "./mix.ts";
+import { carried, createBeat, createLapping, createMix, createMusic, createHum, createNight, createRain, createWind, SPEECH } from "./mix.ts";
 import { DANCE_BPM } from "../../contracts.ts";
 import { loudness } from "../dance-floor/rules.ts";
 import { rand, SOUNDS, type SoundName } from "./sounds.ts";
@@ -28,6 +28,8 @@ export const played: Partial<Record<string, number>> = {};
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** How loud the front paws' Footsteps are against the hind feet's: the light beat of a bound. */
+const PAWS = 0.5;
 
 /** What src/features/net shows of another player (window.net.remotes): where its feet are. */
 interface Remote { node: TransformNode }
@@ -52,8 +54,8 @@ export const create: CreateFeature = (game) => {
     const shore = panner(mix.ambience, 0, world.waterLevel, 0);
     shore.refDistance = 1.5;
     const wind = createWind(ctx, mix.ambience), lapping = createLapping(ctx, shore), music = createMusic(ctx, mix.music);
-    const rain = createRain(ctx, mix.ambience, shore), night = createNight(ctx, mix.ambience, shore), beat = createBeat(ctx, mix.beat);
-    return { ctx, mix, panner, shore, wind, lapping, music, rain, night, beat, paused: false };
+    const rain = createRain(ctx, mix.ambience, shore), hum = createHum(ctx, mix.ambience), night = createNight(ctx, mix.ambience, shore), beat = createBeat(ctx, mix.beat);
+    return { ctx, mix, panner, shore, wind, lapping, music, rain, hum, night, beat, paused: false };
   }
 
   const apply = () => {
@@ -80,22 +82,27 @@ export const create: CreateFeature = (game) => {
    *  reconnect replays every bite and stick in one frame; ten bites stacked are just louder). */
   const last: Partial<Record<SoundName, number>> = {}, SAME = 0.05;
   /** Starts a sound at a place in the world (none: not placed, as music is); nothing before the first key press or
-   *  while paused. A little ahead of now, so its attack is not already past when the audio thread gets to it. */
-  function play(name: SoundName, place: Vector3 | undefined, amount = 1, bus: "steps" | "sfx" | "ambience" | "music" = "sfx", delay = 0) {
+   *  while paused. A little ahead of now, so its attack is not already past when the audio thread gets to it. level:
+   *  how loud, 1 as made; alone: played even when the same sound just started (the Footsteps, paired already). */
+  function play(name: SoundName, place: Vector3 | undefined, amount = 1, bus: "steps" | "sfx" | "ambience" | "music" = "sfx", delay = 0, { level = 1, alone = false } = {}) {
     if (!live || live.paused || live.ctx.state !== "running") return;
     const t = live.ctx.currentTime + 0.02 + delay;
-    if (Math.abs(t - (last[name] ?? -1)) < SAME) return;
+    if (!alone && Math.abs(t - (last[name] ?? -1)) < SAME) return;
     last[name] = t;
-    const out = place ? live.panner(live.mix[bus], place.x, place.y + 0.3, place.z) : live.mix[bus];
+    let out: AudioNode = place ? live.panner(live.mix[bus], place.x, place.y + 0.3, place.z) : live.mix[bus];
+    if (level !== 1) { const gain = live.ctx.createGain(); gain.gain.value = level; gain.connect(out); out = gain; }
     SOUNDS[name](live.ctx, out, t, amount);
     if (bus === "sfx") live.mix.duck(t);
     played[name] = (played[name] ?? 0) + 1;
   }
 
-  events.on("footstep", ({ place, speed }) => {
+  // The local beaver's Footsteps, as its pose puts each foot down; the front paws of a bound or a crawl softer (PAWS).
+  // Each as far into the coming picture as it was into the last, so a long picture's Footsteps keep their rhythm; the
+  // animator pairs them, so none is dropped as the same sound twice (a crawl's paw lands with the other hind foot).
+  events.on("footstep", ({ place, speed, paws, at }) => {
     if (motion.swimming >= 0.5) return;
     const hard = clamp((speed - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)), kind = ground(place.x, place.z);
-    play(kind === "water" ? "stepWater" : kind === "shore" ? "stepShore" : "stepGrass", place, hard, "steps");
+    play(kind === "water" ? "stepWater" : kind === "shore" ? "stepShore" : "stepGrass", place, hard, "steps", at, { level: paws ? PAWS : 1, alone: true });
   });
   events.on("jump", ({ place }) => play("jump", place));
   // The Trampoline's mat springing the beaver back up: higher bounces, a bigger boing (src/features/trampoline).
@@ -236,7 +243,7 @@ export const create: CreateFeature = (game) => {
     },
     update(dt) {
       if (!live) return;
-      const { ctx, shore, wind, lapping, music, rain, night } = live, now = ctx.currentTime;
+      const { ctx, shore, wind, lapping, music, rain, hum, night } = live, now = ctx.currentTime;
       if (live.paused !== stage.paused) { live.paused = stage.paused; apply(); }
       here.copyFrom(camera.position);
       forward.copyFrom(camera.getForwardRay().direction);
@@ -273,6 +280,7 @@ export const create: CreateFeature = (game) => {
       wind.update(now, sky?.wind ?? 0.25);
       lapping.update(now);
       rain.update(now, wet, 1 - smooth(4, 25, pond.distance));
+      hum.update(now, sky?.portal ?? 0);
       // Crickets as the dark comes, fewer in rain; frogs at dusk (and in the evening's first dark), more by the pond.
       night.update(now, smooth(0.4, 0.85, dark) * (1 - 0.7 * wet), evening ? Math.sin(Math.PI * smooth(0.15, 0.95, dark)) * (1 - 0.5 * wet) : 0);
       music.night(dark, now);

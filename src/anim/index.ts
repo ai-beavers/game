@@ -24,7 +24,7 @@
 //   reach    the left paw over the shoulder to the backpack (motion.reachBack), over all of the above, left arm only
 //   stare    the head turned to look along motion.stare's aim, raised and cocked, over all of the above, head only
 // The inputs that set the stride (distance, phase) are never damped: damping them would make the feet slide.
-import { BACKPACK, DANCE_BPM, WALK_SPEED, type Action, type Animator, type Bone, type CreateAnimator, type Motion } from "../contracts.ts";
+import { BACKPACK, DANCE_BPM, WALK_SPEED, type Action, type Animator, type Bone, type CreateAnimator, type Footstep, type Motion } from "../contracts.ts";
 import { BOARD_SPEED, type SwimMotion } from "../player/state.ts";
 import { Body, X, Y, Z } from "./body.ts";
 import { FLEXES, SIDES, arm, brows_at, flexArms, leg, trunk, type Side, type Trunk } from "./clips.ts";
@@ -373,6 +373,9 @@ export const SPLIT = { hind: [0.5, 0.08], paws: [0.5, 0.12] } as const;
 /** Strides the front paws come down after the hind feet: walking and crawling half a stride; bounding later, after
  *  the flight that follows the push-off. */
 const PAWS_AFTER = [0.5, 0.6] as const;
+/** s within which the two feet of a pair coming down read as one beat, one Footstep: bounding they land 0.03 … 0.06 s
+ *  apart, walking 0.2 s and more. */
+const BEAT = 0.08;
 const LEAP_EASE = 0.3; // s a jump out of a bound takes to go over into the leap
 const RETIME = 0.8;
 
@@ -472,9 +475,19 @@ export const createAnimator: CreateAnimator = (): Animator => {
   const sit$ = new Ease(), crawl$ = new Ease(), dance$ = new Ease(), bound$ = new Ease(), air$ = new Ease(), leap$ = new Ease(), acting$ = new Ease(), swimming$ = new Ease(), carrying$ = new Ease(), flexing$ = new Ease(), diving$ = new Ease(), paddle$ = new Ease(), glide$ = new Ease();
   const pitch$ = new Ease(-Infinity, Infinity);
   let shown: Action = "none", progress = 0, vertical = 0;
+  // Footsteps: the clock they are timed on, and when each foot last came down, for a pair landing as one beat
+  let clock = 0;
+  const landed = [-Infinity, -Infinity, -Infinity, -Infinity], footsteps: Footstep[] = [];
+  // where each foot's stride stood before this pose, its timing then, and whether this pose retimed it: kept, not
+  // made anew each pose (every animator poses each picture, the others' beavers and the creatures too)
+  const was = [0, 0, 0, 0], timed = [0, 0, 0, 0], retimed = [false, false, false, false], down: { k: number; t: number }[] = [];
   return {
+    footsteps,
     pose(m: SwimMotion, dt: number) {
+      const elapsed = max(0, dt); // the Footsteps' clock: a long picture's touchdowns as far apart as they were
       dt = clamp(dt, 0, 0.1);
+      footsteps.length = 0;
+      for (let k = 0; k < 4; k++) { was[k] = phase + offsets[k]!; timed[k] = offsets[k]!; retimed[k] = false; }
       const set = (from: number, to: number, seconds: number) => (first ? to : damp(from, to, seconds, dt));
       // gliding it stands on the board however fast it goes: the feet keep no pace (others' beavers too: glide travels)
       speed = set(speed, m.glide ? 0 : m.speed, 0.08);
@@ -526,8 +539,27 @@ export const createAnimator: CreateAnimator = (): Animator => {
       for (let k = 1; k < 4; k++) {
         const swing = foot(phase + offsets[k]!, g), up = g.lift > 1e-6 ? swing.lift / g.lift : 0;
         if (stepping < 0.02 || first) offsets[k] = timing[k]!;
-        else if (!swing.planted) offsets[k]! += RETIME * Math.tanh((timing[k]! - offsets[k]!) / 0.05) * up * abs(advanced);
+        else if (!swing.planted) { offsets[k]! += RETIME * Math.tanh((timing[k]! - offsets[k]!) / 0.05) * up * abs(advanced); retimed[k] = true; }
       }
+      // A foot comes down where its own stride crosses a whole number (foot() plants it from there): every crossing in
+      // this pose, however far it went, so a long picture neither skips nor doubles one. On land and grounded only,
+      // the feet stepping; upright the arms make none, on all fours the paws do.
+      if (dt > 0 && m.grounded && m.swimming < 0.5 && !m.glide && stepping >= 0.005 && !first) {
+        const fours = max(crawling, bounding) >= 0.5;
+        down.length = 0;
+        for (let k = 0; k < (fours ? 4 : 2); k++) {
+          const move = advanced + (retimed[k] ? offsets[k]! - timed[k]! : 0), at = was[k]!;
+          if (move <= 0) continue;
+          for (let n = Math.floor(at) + 1; n <= at + move; n++) down.push({ k, t: clock + (elapsed * (n - at)) / move });
+        }
+        for (const { k, t } of down.sort((a, b) => a.t - b.t)) {
+          // k ^ 1 is its pair (L and R hind 0 and 1, the paws 2 and 3): came down just before, the same beat
+          const sameBeat = t - landed[k ^ 1]! < BEAT;
+          landed[k] = t;
+          if (!sameBeat) footsteps.push({ side: k % 2 ? "R" : "L", paws: k >= 2, at: t - clock });
+        }
+      }
+      clock += elapsed;
       const plans = offsets.map((o) => foot(phase + o, g));
       const [L, R, pawL, pawR] = plans.map((f, k): Step => {
         const held = holds[k]!, z = f.z * along, yaw = spin * f.z;

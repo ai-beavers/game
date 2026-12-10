@@ -16,7 +16,7 @@ import { EXTENT, type MapView } from "./map.ts";
 import { place } from "../net/tags.ts";
 import { box, floating, GOLD, hudLayout, measure, onViewport, Overlay, PANEL, goalsPanel, safeArea, underGoals } from "./overlay.ts";
 import { skyLabel } from "./sky.ts";
-import { FAINT, PAPER, PLAYERS, QUIET, RADIUS, STICKS, TRACK, TRACKER } from "./style.ts";
+import { FAINT, fitWidth, PAPER, PLAYERS, QUIET, RADIUS, STICKS, TRACK, TRACKER } from "./style.ts";
 import { isEnabled } from "../../physics.ts";
 
 interface NetView { connected: boolean; me: number; host: number; remotes: Map<number, Remote> }
@@ -71,7 +71,7 @@ export const create: CreateFeature = game => {
   let tracker: { panel: Rect; summary: TextBlock; head: TextBlock; done: TextBlock; title: TextBlock; track: Rect; fill: Rect; count: TextBlock;
     hintIcon: ReturnType<Overlay["icon"]>; hint: TextBlock; cap: ReturnType<Overlay["cap"]>; shown: string };
   /** The map card's header and its card; `timeX` and `timeSize` as laid out (the controls' getters scale by the device ratio). */
-  let sky: { card: Rect; time: TextBlock; kind: TextBlock; icons: Map<string, ReturnType<Overlay["icon"]>>; shown: string; timeX: number; timeSize: number };
+  let sky: { card: Rect; time: TextBlock; kind: TextBlock; place?: TextBlock; icons: Map<string, ReturnType<Overlay["icon"]>>; shown: string; timeX: number; timeSize: number; small: number; right: number };
   let markerY = [0, 0];
   // The first minute: each step's hint shows when it is of use and goes once done; done steps are remembered.
   let taught = new Set<Step>();
@@ -110,18 +110,20 @@ export const create: CreateFeature = game => {
     // asked for, only its header stays in the corner.
     const card = hud.rect("map-card",large ? at.status : at.card,PANEL,RADIUS);
     const iconSize = Math.round(u*1.05), headY = at.status.y+(at.status.h-iconSize)/2;
-    const icons = new Map((["sun","moon","cloud","rain","fog"] as const).map(k => [k as string,hud.icon("sky-"+k,k,box(at.status.x+pad,headY,iconSize,iconSize),GOLD)]));
+    const icons = new Map((["sun","moon","cloud","rain","fog","snow"] as const).map(k => [k as string,hud.icon("sky-"+k,k,box(at.status.x+pad,headY,iconSize,iconSize),GOLD)]));
     const timeX = at.status.x+pad+iconSize+gap*.7, timeSize = Math.round(u*.95);
     const time = hud.text("weather","",box(timeX,at.status.y,u*3.2,at.status.h),timeSize);
     time.fontWeight = "800";
     const kind = hud.text("weather-kind","",box(at.status.x+pad+iconSize+gap*.7+u*3,at.status.y,at.status.w-iconSize-u*3-2*pad,at.status.h),small);
     kind.color = QUIET;
+    kind.textWrapping = false; // "Portal storm" stays on one line: the place gives way to it (below)
+    let place: TextBlock | undefined;
     const room = at.status.w-2*pad-iconSize-u*3.2-measure("Cloudy",small)-gap;
     if (measure(spaced(PLACE),small*.85,"800") < room) {
-      const place = hud.text("map-place",spaced(PLACE),box(at.status.x+pad,at.status.y,at.status.w-2*pad,at.status.h),Math.round(small*.85));
+      place = hud.text("map-place",spaced(PLACE),box(at.status.x+pad,at.status.y,at.status.w-2*pad,at.status.h),Math.round(small*.85));
       place.fontWeight = "800"; place.color = FAINT; place.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_RIGHT;
     }
-    sky = { card, time, kind, icons, shown: "", timeX, timeSize };
+    sky = { card, time, kind, place, icons, shown: "", timeX, timeSize, small, right: at.status.x+at.status.w-pad };
     if (at.legend.h && !large) {
       // The legend: what the dots are; the key that opens the large map.
       const dot = Math.round(small*.55), cy = at.legend.y+at.legend.h/2, type = Math.round(small*.85), capSize = Math.round(small*1.25);
@@ -404,6 +406,7 @@ export const create: CreateFeature = game => {
   document.addEventListener("visibilitychange",() => { if (document.hidden) away(); });
   events.on("enterWater",() => { swimUntil = played+6; });
   events.on("goalDone",({text}) => { announce("✓ "+text,5); });
+  events.on("deerTouched",() => { announce("You touched a deer!",4); });
   events.on("action",() => learn("use"));
   events.on("tailSlap",({remote}) => { if (!remote) learn("slap"); });
   // For the tour's "First steps" station: a visitor who has never played.
@@ -520,7 +523,12 @@ export const create: CreateFeature = game => {
       if (sayingSky !== sky.shown) {
         sky.shown = sayingSky;
         sky.time.text = s?.time ?? ""; sky.kind.text = s?.text ?? "";
-        sky.kind.left = Math.round(sky.timeX+measure(sky.time.text,sky.timeSize,"800")+layoutNow.gap*.7)+"px";
+        const kindX = Math.round(sky.timeX+measure(sky.time.text,sky.timeSize,"800")+layoutNow.gap*.7);
+        sky.kind.left = kindX+"px";
+        const kindRoom = Math.max(1,sky.right-kindX), kindWidth = measure(sky.kind.text,sky.small);
+        sky.kind.width = kindRoom+"px";
+        sky.kind.fontSize = fitWidth(sky.small,kindWidth,kindRoom); // a long word on a small card
+        if (sky.place) sky.place.isVisible = kindX+kindWidth+layoutNow.gap+measure(sky.place.text,sky.small*.85,"800") < sky.right;
         for (const [k,image] of sky.icons) image.isVisible = k === s?.icon;
       }
       const now = performance.now();
