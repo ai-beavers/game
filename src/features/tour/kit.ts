@@ -71,7 +71,9 @@ export interface Kit {
   frame(): Promise<number>;
   /** Calls look once every physics step (the fast tour takes several a frame), until the function returned is called. */
   everyStep(look: () => void): () => void;
-  /** A picture, also while paused (frame() waits for the world). */
+  /** The next picture drawn, also while paused (frame() waits for the world): what the scene's active meshes say
+   *  was drawn is of this picture. A frame of the world is not a picture: with ?fps=24 (the agents' and OBS views,
+   *  docs/agents/rendering.md) the world runs on at the display's rate between them. */
   paint(): Promise<unknown>;
   /** Seconds of the game's time. */
   wait(seconds: number): Promise<void>;
@@ -164,7 +166,7 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
   // ---- waiting, in the game's own time: update() hands every waiter the frame's dt ----
   let waiters: ((dt: number) => void)[] = [];
   const frame = () => new Promise<number>((done) => waiters.push(done));
-  const paint = () => new Promise(requestAnimationFrame); // a picture, also while paused (frame() waits for the world)
+  const paint = () => new Promise((done) => stage.scene.onAfterRenderObservable.addOnce(done));
   const wait = async (seconds: number) => { for (let t = 0; t < seconds;) t += await frame(); };
   const until = async (done: () => boolean, limit: number, why: string | (() => string)) => {
     for (let t = 0; !done();) if ((t += await frame()) > limit) throw new Error(typeof why === "string" ? why : why());
