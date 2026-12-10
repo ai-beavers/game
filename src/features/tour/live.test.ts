@@ -28,6 +28,7 @@ test("the time of day and the weather steer it", () => {
   expect(pick(all, { shown: even, hour: 12.5 })).toBe("Pond patrol"); // a swim at noon
   expect(pick(all, { shown: even, hour: 19.5 })).toBe("Sky watch"); // dusk
   expect(pick(all, { shown: even, hour: 9, weather: "rain" })).toBe("Sky watch");
+  expect(pick(all, { shown: even, hour: 9, weather: "snow" })).toBe("Sky watch");
   const play = [swim, slap, sky, walk];
   expect(pick(play, { shown: even, hour: 9, ducks: true })).toBe("Tail slap"); // ducks on the pond to send off
   expect(pick(play, { shown: even, hour: 9, ducks: false })).toBe("Pond patrol"); // the ducks are away: no slap
@@ -37,6 +38,7 @@ test("the beaver says why it does what it does, by the hour, the weather and wha
   expect(reason("Pond patrol", at({ hour: 12.5 }))).toContain("noon");
   expect(reason("Pond patrol", at({ hour: 9 }))).not.toContain("noon");
   expect(reason("Sky watch", at({ hour: 19.5 }))).toContain("Dusk");
+  expect(reason("Sky watch", at({ hour: 13, weather: "snow" }))).toContain("Snow");
   expect(reason("Sky watch", at({ hour: 23 }))).toContain("Lantern");
   expect(reason("Sky watch", at({ hour: 9, weather: "rain" }))).toContain("Rain");
   expect(reason("Dam work", at({ carrying: true }))).toContain("stick");
@@ -59,6 +61,15 @@ test("sitting and crawling: a reason of its own, new on the day it came", () => 
   expect(reason("Sit and crawl", at({}))).toContain("sit");
   expect(fresh("Sit and crawl", at({ day: Date.parse("2026-11-18") }))).toBe(true);
   expect(fresh("Sit and crawl", at({ day: Date.parse("2026-11-25") }))).toBe(false);
+});
+
+test("stalking a deer: a reason of its own, new on the day it came, wanted at dusk", () => {
+  const later = Date.parse("2026-12-20");
+  expect(reason("Stalk a deer", at({ day: later })).length).toBeLessThan(40);
+  expect(reason("Stalk a deer", at({ day: later }))).toBe("Deer at the rim. Let me creep up.");
+  expect(fresh("Stalk a deer", at({ day: Date.parse("2026-12-09") }))).toBe(true);
+  expect(fresh("Stalk a deer", at({ day: Date.parse("2026-12-16") }))).toBe(false);
+  expect(weight("Stalk a deer", at({ day: later, hour: 19.5 }))).toBeGreaterThan(weight("Stalk a deer", at({ day: later, hour: 13 })));
 });
 
 test("the beaver is curious about a new activity for a week, and says so", () => {

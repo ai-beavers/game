@@ -110,7 +110,7 @@ export const create: CreateFeature = game => {
     // asked for, only its header stays in the corner.
     const card = hud.rect("map-card",large ? at.status : at.card,PANEL,RADIUS);
     const iconSize = Math.round(u*1.05), headY = at.status.y+(at.status.h-iconSize)/2;
-    const icons = new Map((["sun","moon","cloud","rain","fog"] as const).map(k => [k as string,hud.icon("sky-"+k,k,box(at.status.x+pad,headY,iconSize,iconSize),GOLD)]));
+    const icons = new Map((["sun","moon","cloud","rain","fog","snow"] as const).map(k => [k as string,hud.icon("sky-"+k,k,box(at.status.x+pad,headY,iconSize,iconSize),GOLD)]));
     const timeX = at.status.x+pad+iconSize+gap*.7, timeSize = Math.round(u*.95);
     const time = hud.text("weather","",box(timeX,at.status.y,u*3.2,at.status.h),timeSize);
     time.fontWeight = "800";
@@ -406,6 +406,7 @@ export const create: CreateFeature = game => {
   document.addEventListener("visibilitychange",() => { if (document.hidden) away(); });
   events.on("enterWater",() => { swimUntil = played+6; });
   events.on("goalDone",({text}) => { announce("✓ "+text,5); });
+  events.on("deerTouched",() => { announce("You touched a deer!",4); });
   events.on("action",() => learn("use"));
   events.on("tailSlap",({remote}) => { if (!remote) learn("slap"); });
   // For the tour's "First steps" station: a visitor who has never played.

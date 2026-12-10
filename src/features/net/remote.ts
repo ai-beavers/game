@@ -10,6 +10,7 @@
 // It is solid: a kinematic capsule as big as the player's, where it is drawn (remote-body.ts).
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import { createAnimator } from "../../anim/index.ts";
+import { coatOf, wear } from "../../beaver/coat.ts";
 import { loadBeaver } from "../../beaver/index.ts";
 import type { Beaver } from "../../contracts.ts";
 import type { Stage } from "../../engine.ts";
@@ -43,13 +44,21 @@ export function createRemote(stage: Stage, id: number, name: string, lanterns: R
   const ready = loadBeaver(stage.scene).then((b) => {
     if (disposed) { b.root.dispose(false, true); return undefined; }
     beaver = b;
+    wear(b, coatOf(name)); // its coat from its name, as on its own screen
     b.root.parent = node;
     lantern = lanterns.carry(b);
     return b;
   });
 
   return {
-    id, node, name, ready,
+    id, node, ready,
+    /** The name it is known by; a new one brings a new coat. */
+    get name() { return name; },
+    set name(value: string) {
+      if (value === name) return;
+      name = value;
+      if (beaver) wear(beaver, coatOf(name));
+    },
     /** The stick it holds, -1 for none, as its last update said. */
     get carry() { return carry; },
     set carry(value: number) { carry = value; },
