@@ -11,7 +11,8 @@ import type { Day } from "./clock.ts";
 // - the sky from the horizon colour (also the fog's) up to the zenith (the water mirrors both), warm round the sun's
 //   place when it is low and cool opposite it, the sun's and the moon's discs, stars at night;
 // - cumulus on a flat layer overhead: value noise, lit from the side the sun (by night the moon) stands on, shaded
-//   at the base, a bright edge towards the light; their cover follows the weather, they drift with the wind;
+//   at the base, a bright edge towards the light; their cover follows the weather, they drift with the wind, and they
+//   turn violet in a portal storm;
 // - three ridges of far hills by compass direction, the nearest with a line of tree crowns, each further one closer
 //   to the colour of the air; low where the evening sun goes down (src/world/terrain.ts SUNSET), so the valley
 //   behind the gap stays open; mist settles into their valleys first.
@@ -29,7 +30,7 @@ export function createDome(scene: Scene) {
       attribute vec3 position; uniform mat4 worldViewProjection; varying vec3 ray;
       void main(){ ray = position; gl_Position = worldViewProjection * vec4(position, 1.); }`,
     fragmentSource: `precision highp float;
-      varying vec3 ray; uniform vec3 sun, moon, horizon; uniform vec2 drift; uniform float time, night, clouds, haze, mist, detail;
+      varying vec3 ray; uniform vec3 sun, moon, horizon; uniform vec2 drift; uniform float time, night, clouds, haze, mist, detail, violet;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -83,6 +84,7 @@ export function createDome(scene: Scene) {
           vec3 cloud = shade + light * (lit * .78 + .03) * mix(1., .35, clouds);
           cloud += light * (1. - thick) * (pow(sunCos, 6.) * (1. - night) + pow(moonCos, 16.) * night * 2.) * .9; // the bright rim
           cloud = mix(cloud, mix(vec3(.95,.96,.99), vec3(.39,.45,.53), clouds) * (1. - night * .86), clouds * .55); // overcast: flat grey
+          cloud = mix(cloud, dot(cloud, vec3(.33)) * vec3(.95, .6, 1.45), violet * .8); // a portal storm: violet
           cloud = mix(cloud, sky, (1. - smoothstep(0., .35, h)) * .5); // far off: into the air's colour
           sky = mix(sky, cloud, cover);
         }
@@ -116,15 +118,16 @@ export function createDome(scene: Scene) {
         }
         gl_FragColor = vec4(mix(sky, horizon, haze * .7 * (1. - smoothstep(0., .5, h))), 1.);
       }`,
-  }, { attributes: ["position"], uniforms: ["worldViewProjection", "sun", "moon", "horizon", "drift", "time", "night", "clouds", "haze", "mist", "detail"] });
+  }, { attributes: ["position"], uniforms: ["worldViewProjection", "sun", "moon", "horizon", "drift", "time", "night", "clouds", "haze", "mist", "detail", "violet"] });
   material.disableDepthWrite = true;
   dome.material = material;
 
   return {
-    /** Each frame: the hour, the horizon (the fog's colour), cloud cover, fog and mist 0 … 1, where the wind has taken the clouds. */
-    update(day: Day, horizon: Color3, clouds: number, fog: number, mist: number, drift: Vector2, time: number) {
+    /** Each frame: the hour, the horizon (the fog's colour), cloud cover, fog and mist 0 … 1, where the wind has taken
+     *  the clouds, and how violet a portal storm turns them, 0 … 1. */
+    update(day: Day, horizon: Color3, clouds: number, fog: number, mist: number, drift: Vector2, time: number, violet = 0) {
       material.setVector3("sun", day.sun).setVector3("moon", day.moon).setColor3("horizon", horizon).setVector2("drift", drift)
-        .setFloat("night", day.night).setFloat("clouds", clouds).setFloat("haze", fog).setFloat("mist", mist).setFloat("time", time);
+        .setFloat("night", day.night).setFloat("clouds", clouds).setFloat("haze", fog).setFloat("mist", mist).setFloat("time", time).setFloat("violet", violet);
     },
     /** settings.quality: low draws simpler clouds and hills. */
     quality(quality: Settings["quality"]) { material.setFloat("detail", quality === "low" ? 0 : 1); },

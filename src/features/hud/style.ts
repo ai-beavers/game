@@ -164,6 +164,10 @@ const WIDE = 0.58, SMALLEST = 0.7;
  *  at the ends): `type` when it fits, smaller when not, never below SMALLEST of it (a small screen wraps instead). */
 export const fitType = (type: number, across: number, chars: number) =>
   Math.floor(Math.max(SMALLEST * type, Math.min(type, (across - type) / (WIDE * Math.max(1, chars)))));
+/** The type, px, that keeps a word measured `wide` px at `type` within `room` px: `type` when it fits, smaller when
+ *  not, never below SMALLEST of it (a longer word is cut at the card's edge). */
+export const fitWidth = (type: number, wide: number, room: number) =>
+  Math.floor(Math.max(SMALLEST * type, Math.min(type, type * room / Math.max(1, wide))));
 
 /** The boxes that hold something at all times, to test that none lies on another. The goals' box is the room they may
  *  grow into, the map's and the caption's what they take. */

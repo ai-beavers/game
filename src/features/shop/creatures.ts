@@ -21,6 +21,9 @@ import type { Stage } from "../../engine.ts";
 import { newMotion } from "../../player/state.ts";
 import { TABLES } from "./building.ts";
 
+/** The Shopkeeper's coat, linear RGB: a lighter, redder brown than any player's (src/beaver/coat.ts). */
+export const COAT: [number, number, number] = [0.36, 0.15, 0.065];
+
 const paint = (mesh: Mesh, c: Color3) => {
   const n = mesh.getTotalVertices(), colours = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) colours.set([c.r, c.g, c.b, 1], i * 4);
@@ -32,7 +35,7 @@ export async function shopkeeper(stage: Stage, parent: TransformNode, z: number)
   const { scene } = stage, beaver = await loadBeaver(scene);
   beaver.root.parent = parent;
   beaver.root.position.set(0, 0, z);
-  beaver.coat = [0.36, 0.15, 0.065]; // a lighter, redder brown than any player's
+  beaver.coat = COAT;
   beaver.hat = false;
   beaver.look = { shirt: [1, 0.72, 0.8], hat: [0, 0, 0] }; // a rose shirt under the apron
   const chest = beaver.chest, head = beaver.root.getDescendants(false, (n) => n.name === "head")[0] as TransformNode | undefined;

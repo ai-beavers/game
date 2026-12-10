@@ -42,6 +42,10 @@ _Avoid_: construction zone, build area
 One turn of sun and moon over the clearing, twelve minutes of play. Everyone in the same world is at the same hour of it; a player alone keeps their own.
 _Avoid_: time, daytime, cycle
 
+**Portal storm**:
+A rare spell of weather that only ever follows rain: the clouds turn violet and a few glowing rings spin open high over the clearing, humming, then close again as the storm passes into cloud. It looks like the end of the world but harms no one and changes nothing, and nothing comes through the rings. Like all weather, each player's is their own.
+_Avoid_: cataclysm, apocalypse, event, rift
+
 **Stick**:
 A piece of wood the beaver can carry and build with. Every tree gnawed into wood yields sticks.
 _Avoid_: log, branch, wood item
@@ -174,6 +178,10 @@ _Avoid_: story time, storytelling, family (the two of them are the player and Mr
 A matching look for the beaver's shirt and hat, bought once at the shop with experience and then worn whenever the player likes. It changes only how the beaver looks, never what it can do. The Shark outfit wears a hood in the hat's place: grey, a fin on top, a row of teeth round the face. The Fish outfit wears the fish hat in the hat's place. The Raccoon outfit wears the raccoon hood in the hat's place.
 _Avoid_: skin, costume, clothes
 
+**Coat**:
+A beaver's fur: its colour, how long and how thick it is. It differs over the body: longest and darkest on the back, paler, shorter and denser on the belly, short on the head and paws; the tail is bare. Each player's beaver has its own, which comes from the player's name, so everyone sees the same player in the same coat, and a new name brings a new coat. The player does not choose it, and it never changes what the beaver can do. Mrs. Beaver, the Old Beaver, the Shopkeeper and the River kit each have a coat of their own that no player's matches.
+_Avoid_: fur colour, pelt, skin (an Outfit is not a coat)
+
 **Fish hat**:
 The Fish outfit's headwear: a soft cloth fish like the pond's roach, lying lengthwise on the beaver's crown, its open mouth over the brow and its tail fin standing up behind. Like every outfit's hat, it only changes how the beaver looks.
 _Avoid_: fish hood (the hood is the Shark's), fish helmet, fish costume
@@ -247,6 +255,10 @@ _Avoid_: emote, groove, party
 **Bound**:
 How the beaver runs on land: down on all fours, long and low, the hind feet pushing off together and the front paws landing between, the back humping and stretching with each stride. Walking it stays upright; it drops into a bound as it speeds up and rises again as it slows. Carrying a stick it runs upright. Running takes stamina.
 _Avoid_: gallop, sprint, dash
+
+**Footstep**:
+A foot of the beaver coming down on land as it is seen to, heard and leaving a little dust or splash there. Upright each foot is one footstep; in a Bound the hind feet landing together are one and the front paws after them a softer one, two to a bound.
+_Avoid_: step sound, footfall, tick
 
 **Double jump**:
 A second, smaller jump the beaver makes once while already in the air, with the same button as a jump. It comes back when the beaver lands or reaches the water. It takes the beaver a little higher than one jump, but never over a wall that keeps it out, like the shop's.
