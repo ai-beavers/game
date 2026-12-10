@@ -89,6 +89,8 @@ export interface Kit {
   key(code: string): void;
   /** m on the ground from the beaver's feet to x, z. */
   flat(x: number, z: number): number;
+  /** What is in front of the beaver on the way to x, z, for a stuck message: "; in the way: …" ("" when x, z is here). */
+  inTheWay(x: number, z: number): string;
   walkTo(x: number, z: number, options?: { run?: number; near?: number; arrived?: () => boolean; limit?: number; hop?: boolean }): Promise<void>;
   /** Walks to where(attempt) (up to three tries) until E offers `action`; with `text`, only that offer: walking past
    *  another thing with the same action (the lightbulb's cord on the way to the canoe) does not stop it. there: only
@@ -463,7 +465,7 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
   return {
     game, player, world, stage, beaver, fast, live, requested, want,
     get usedUp() { return usedUp; },
-    frame, everyStep, paint, other, wait, until, rest, tap, press, key, flat, walkTo, reach, last, expect, after, since, hudText,
+    frame, everyStep, paint, other, wait, until, rest, tap, press, key, flat, inTheWay, walkTo, reach, last, expect, after, since, hudText,
     build, needBuild, pond, sky, clear, standingTrees, fell, split, loose, pickUp, fetchStick, buildUpTo, stockUpTo, regrowing, resume,
   };
 };

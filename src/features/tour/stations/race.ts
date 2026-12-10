@@ -7,6 +7,8 @@ import { skip, type Kit } from "../kit.ts";
 import type { Station } from "../live.ts";
 
 type P = { x: number; z: number };
+/** s the canoe may move less than STUCK_MOVE m before it counts as held up: it gets going slowly, but not that slowly. */
+const STUCK = 2.5, STUCK_MOVE = 0.25;
 /** What the canoe and race features put on window for tools (src/features/canoe, src/features/race); only the part
  *  the tour needs. */
 interface CanoeDebug { place: P & { heading: number }; riding: boolean }
@@ -17,7 +19,7 @@ interface RaceDebug {
 }
 
 export const racing = (kit: Kit): Station[] => {
-  const { player, world, game, want, frame, until, tap, expect, after, last, pond, walkTo, reach, hudText, stage } = kit;
+  const { player, world, game, want, frame, until, tap, expect, after, last, pond, walkTo, reach, hudText, stage, inTheWay } = kit;
   const shown = () => !!stage.hud.getControlByName("race-card")?.isVisible;
   return [
     ["Race the canoe", async () => {
@@ -41,18 +43,30 @@ export const racing = (kit: Kit): Station[] => {
       const off = [game.events.on("buoyPassed", (e) => passed.push(e.index)), game.events.on("lap", (e) => laps.push(e.lap))];
       const wet = after("enterWater"), abandoned = after("raceAbandon"), started = after("raceStart"), finished = after("raceFinish");
       let t = 0;
-      /** Paddles to p until within near m, or done() says so. */
+      /** Paddles to p until within near m, or done() says so. Held up (by another beaver on the pond in the tour's
+       *  world, sitting or swimming where the way goes, or anything else in it), it paddles aside as a player would:
+       *  right, left, right…, each time longer, and on to p again. */
       const paddle = async (p: P, near: number, done = () => false) => {
         want.to = new Vector3(p.x, 0, p.z);
+        const away = () => Math.hypot(p.x - player.feet.x, p.z - player.feet.z);
+        let since = 0, from = player.feet.clone(), dodges = 0, aside = 0;
         try {
-          while (Math.hypot(p.x - player.feet.x, p.z - player.feet.z) > near && !done()) {
-            t += await frame();
-            expect(t < 240, `raced for 240 s: at ${player.feet.x.toFixed(1)}, ${player.feet.z.toFixed(1)} on the way to ${p.x.toFixed(1)}, ${p.z.toFixed(1)} (${JSON.stringify(race.state)})`);
+          while (away() > near && !done()) {
+            const dt = await frame();
+            t += dt;
+            if (t >= 240) expect(false, `raced for 240 s: at ${player.feet.x.toFixed(1)}, ${player.feet.z.toFixed(1)} on the way to ${p.x.toFixed(1)}, ${p.z.toFixed(1)} (${JSON.stringify(race.state)})${inTheWay(p.x, p.z)}`);
             expect(player.riding, "fell out of the canoe on the way");
             expect(!wet(), "swam on the way: the canoe was left behind");
             expect(!abandoned(), "the race was abandoned in the canoe");
+            if (aside > 0 && (aside -= dt) <= 0) { want.side = 0; since = 0; from = player.feet.clone(); }
+            if (aside > 0 || (since += dt) < STUCK) continue;
+            if (Vector3.Distance(player.feet, from) < STUCK_MOVE) {
+              want.side = dodges % 2 ? -1 : 1;
+              aside = 1.5 * (1 + (dodges++ >> 1));
+            }
+            since = 0; from = player.feet.clone();
           }
-        } finally { want.to = undefined; }
+        } finally { want.to = undefined; want.side = 0; }
       };
       const pond3 = { x: pond.x, z: pond.z }, angle = (p: P) => Math.atan2(p.z - pond3.z, p.x - pond3.x);
       const ring = Math.hypot(start.middle.x - pond3.x, start.middle.z - pond3.z), on = (a: number) => ({ x: pond3.x + Math.cos(a) * ring, z: pond3.z + Math.sin(a) * ring });
