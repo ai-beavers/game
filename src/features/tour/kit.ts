@@ -21,8 +21,8 @@ import { isEnabled } from "../../physics.ts";
 import { aroundHill } from "./way.ts";
 import { FALL, HOLD, RISE } from "../lantern/stow.ts";
 
-const STUCK_TIME = 2.5; // s: moving less than STUCK_MOVE in this long means something is in the way
-const STUCK_MOVE = 0.25;
+export const STUCK_TIME = 2.5; // s: moving less than STUCK_MOVE in this long means something is in the way
+export const STUCK_MOVE = 0.25; // m
 const JUMP_HOLD = 0.3; // s: Space held this long gives the full jump (let go early, it rises less)
 export const BITES = [[0.15, "shallow"], [0.8, "deep"]] as const; // how deep the Bite is when fell() looks at it
 const HOP = 1.5; // m: in fast mode a way to the next thing longer than this is jumped over (teleport), but the last metre
@@ -89,6 +89,8 @@ export interface Kit {
   key(code: string): void;
   /** m on the ground from the beaver's feet to x, z. */
   flat(x: number, z: number): number;
+  /** What is in front of the beaver on the way to x, z, for a stuck message: "; in the way: …" ("" when x, z is here). */
+  inTheWay(x: number, z: number): string;
   walkTo(x: number, z: number, options?: { run?: number; near?: number; arrived?: () => boolean; limit?: number; hop?: boolean }): Promise<void>;
   /** Walks to where(attempt) (up to three tries) until E offers `action`; with `text`, only that offer: walking past
    *  another thing with the same action (the lightbulb's cord on the way to the canoe) does not stop it. there: only
@@ -463,7 +465,7 @@ export const createKit = (game: Game, mode: string, requested: string[]): Kit =>
   return {
     game, player, world, stage, beaver, fast, live, requested, want,
     get usedUp() { return usedUp; },
-    frame, everyStep, paint, other, wait, until, rest, tap, press, key, flat, walkTo, reach, last, expect, after, since, hudText,
+    frame, everyStep, paint, other, wait, until, rest, tap, press, key, flat, inTheWay, walkTo, reach, last, expect, after, since, hudText,
     build, needBuild, pond, sky, clear, standingTrees, fell, split, loose, pickUp, fetchStick, buildUpTo, stockUpTo, regrowing, resume,
   };
 };
