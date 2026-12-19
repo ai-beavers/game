@@ -35,14 +35,15 @@ export const BACKPACK = { y: -0.03, z: -0.17, height: 0.2 };
 
 export type RGB = [number, number, number];
 /** The one piece of headwear a look wears: the small felt hat, the Shark's hood (a fin on top, teeth round the face),
- *  the fish hat (a cloth roach lying lengthwise on the crown, its mouth over the brow, its tail fin up behind) or the
+ *  the fish hat (a cloth roach lying lengthwise on the crown, its mouth over the brow, its tail fin up behind), the
  *  raccoon hood (grey over the crown and back of the head, two round dark-rimmed ears on top, a black mask band across
- *  the brow above the eyes). */
-export type Headwear = "felt" | "hood" | "fish" | "raccoon";
+ *  the brow above the eyes) or the Christmas hat (a soft red cone on the crown, a white fur brim round its foot, its
+ *  tip flopping back over the crown with a white pompom on the end). */
+export type Headwear = "felt" | "hood" | "fish" | "raccoon" | "christmas";
 /** How the beaver is dressed. shirt: linear RGB the shirt's print is tinted by ([1, 1, 1]: as printed, cream);
  *  hat: the colour of the headwear worn, linear RGB: the felt's (the band keeps its own), the hood shell's grey, the
- *  fish's body (its fins and eyes keep theirs) or the raccoon hood's grey (its ears' rims and mask band keep their
- *  near-black); headwear: which one. Left out: the felt hat. */
+ *  fish's body (its fins and eyes keep theirs), the raccoon hood's grey (its ears' rims and mask band keep their
+ *  near-black) or the Christmas hat's cone (its brim and pompom keep their white); headwear: which one. Left out: the felt hat. */
 export interface Look { shirt: RGB; hat: RGB; headwear?: Headwear }
 /** The look every beaver has unless told otherwise. */
 export const DEFAULT_LOOK: Look = { shirt: [1, 1, 1], hat: [0.075, 0.062, 0.058], headwear: "felt" };
@@ -71,8 +72,8 @@ export interface Beaver {
   anger: number;
   /** Wears its T-shirt; false: fur all over. */
   shirt: boolean;
-  /** Wears its headwear (on the head bone, so it follows every pose): the small felt hat, the hood, the fish hat or
-   *  the raccoon hood, as the look's headwear says; false: bare-headed. */
+  /** Wears its headwear (on the head bone, so it follows every pose): the small felt hat, the hood, the fish hat,
+   *  the raccoon hood or the Christmas hat, as the look's headwear says; false: bare-headed. */
   hat: boolean;
   /** The colours of its shirt and hat, as one look (an Outfit, src/features/shop). Read: a copy of what it wears. */
   look: Look;

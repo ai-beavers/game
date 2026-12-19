@@ -175,7 +175,7 @@ The player sitting at the campfire with Mrs. Beaver once she is home, the two of
 _Avoid_: story time, storytelling, family (the two of them are the player and Mrs. Beaver)
 
 **Outfit**:
-A matching look for the beaver's shirt and hat, bought once at the shop with experience and then worn whenever the player likes. It changes only how the beaver looks, never what it can do. The Shark outfit wears a hood in the hat's place: grey, a fin on top, a row of teeth round the face. The Fish outfit wears the fish hat in the hat's place. The Raccoon outfit wears the raccoon hood in the hat's place.
+A matching look for the beaver's shirt and hat, bought once at the shop with experience and then worn whenever the player likes. It changes only how the beaver looks, never what it can do. The Shark outfit wears a hood in the hat's place: grey, a fin on top, a row of teeth round the face. The Fish outfit wears the fish hat in the hat's place. The Raccoon outfit wears the raccoon hood in the hat's place. The Christmas outfit wears the Christmas hat in the hat's place.
 _Avoid_: skin, costume, clothes
 
 **Coat**:
@@ -189,6 +189,10 @@ _Avoid_: fish hood (the hood is the Shark's), fish helmet, fish costume
 **Raccoon hood**:
 The Raccoon outfit's headwear: a grey hood over the crown and back of the beaver's head, with two round dark-rimmed ears standing up on top and a black mask band along its front edge, across the brow just above the eyes. Like every outfit's hat, it only changes how the beaver looks.
 _Avoid_: raccoon costume, raccoon mask (the band is only part of it), coonskin cap, hood (alone, that is the Shark's)
+
+**Christmas hat**:
+The Christmas outfit's headwear: a soft red cone on the beaver's crown with a white fur brim round its foot, its tip flopping back over the crown with a white pompom on the end. The Christmas outfit can be bought all year round. Like every outfit's hat, it only changes how the beaver looks.
+_Avoid_: Santa hat, Santa cap, Christmas costume, beanie
 
 **Canoe**:
 The small wooden boat that lies on the pond's bank. The beaver gets in, sits and paddles it across the pond, and gets out on the bank or into the water. Each player has their own.
