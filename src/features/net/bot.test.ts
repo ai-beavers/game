@@ -1,7 +1,7 @@
 // Working bots (bot.ts) against the real server on a free port: alone in a world whose own sticks are all in the dam
 // already, one fells a tree, gnaws it into wood and lays a stick of it into the dam; in a world whose dam and lodge
 // are full, one fetches a stick and dives it down into the food cache. The server took every change they sent.
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,8 @@ import { replay } from "./protocol.ts";
 
 const root = join(import.meta.dir, "../../..");
 const running: Bun.Subprocess[] = [];
-afterEach(async () => { for (const p of running.splice(0)) { p.kill("SIGTERM"); await p.exited; } });
+// After both: the two worlds run side by side, for each bot plays in real time.
+afterAll(async () => { for (const p of running.splice(0)) { p.kill("SIGTERM"); await p.exited; } });
 
 /** Starts a process and collects what it prints; resolves once a line matches `ready`. */
 async function spawn(cmd: string[], env: Record<string, string>, ready: RegExp) {
@@ -23,7 +24,7 @@ async function spawn(cmd: string[], env: Record<string, string>, ready: RegExp) 
   return () => out;
 }
 
-test("a bot alone fells a tree, makes wood and lays a stick of it, and the server's world shows it", async () => {
+test.concurrent("a bot alone fells a tree, makes wood and lays a stick of it, and the server's world shows it", async () => {
   const file = join(mkdtempSync(join(tmpdir(), "beaver-")), "world.json");
   const sticks: BuildChange[] = Array.from({ length: 20 }, (_, i) => ({ type: "place", slot: i, stick: `w${i}` }));
   writeFileSync(file, JSON.stringify({ epoch: "bots1", build: [{ type: "find" }, ...sticks] }));
@@ -46,7 +47,7 @@ test("a bot alone fells a tree, makes wood and lays a stick of it, and the serve
   expect(bot()).not.toContain("refused");
 }, 150_000);
 
-test("a bot dives a stick down into the food cache once the dam and the lodge are full", async () => {
+test.concurrent("a bot dives a stick down into the food cache once the dam and the lodge are full", async () => {
   const file = join(mkdtempSync(join(tmpdir(), "beaver-")), "world.json");
   const sticks: BuildChange[] = Array.from({ length: SLOTS + LODGE }, (_, i) => ({ type: "place", slot: i, stick: `d${i}` }));
   writeFileSync(file, JSON.stringify({ epoch: "bots2", build: [{ type: "find" }, ...sticks] }));
