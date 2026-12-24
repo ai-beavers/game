@@ -7,7 +7,7 @@
     "build": "bun tools/build.ts",
     "shot": "bun tools/shot.ts",
     "tour": "bun tools/tour.ts",
-    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && bun test"
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && bun test --parallel=4"
   },
   "devDependencies": {
     "@babylonjs/addons": "9.37.0",
