@@ -3,12 +3,18 @@
 name: check
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed] # closed: ends a check still running, main checks what was merged
   push:
     branches: [main]
 permissions:
   contents: read
+# A pull request's newer commit, and its end, stop its older run. A run of main is never stopped.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
