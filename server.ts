@@ -69,14 +69,16 @@ const addresses = process.env.PUBLIC_URL ? [process.env.PUBLIC_URL] : hosts.map(
 // compress nothing and the game is ~12 MB of compressible code, wasm and models for viewers on phones. Files are
 // served from memory as brotli or gzip, whichever the browser takes (plain http on the LAN gets gzip: browsers
 // offer br only on https and localhost); hashed names are cached for a year, the page itself is always asked again.
-// It starts with quick brotli (quality 5) and swaps in the ~10% smaller quality 11 once that is done (~15 s).
+// It starts with quick brotli (quality 5). The first file a browser asks for starts the ~10% smaller quality 11, which is
+// swapped in once done (~15 s): that takes ~30 s of CPU, which a server no browser visits (the tests') never spends.
 const routes: Record<string, Bun.HTMLBundle | ((req: Request) => Response)> = process.env.NODE_ENV === "production" ? await bundle() : { "/": index };
 
 async function bundle() {
   const { build, brotli } = await import("./tools/build.ts");
   const files = await build(5);
-  void Promise.all([...files.values()].map(async (file) => { if (file.br) file.br = await brotli(file.raw, 11); }));
+  let smaller: Promise<unknown> | undefined;
   const serve = (file: Built, cache: string) => (req: Request) => {
+    smaller ??= Promise.all([...files.values()].map(async (file) => { if (file.br) file.br = await brotli(file.raw, 11); }));
     const accept = req.headers.get("accept-encoding") ?? "";
     const [body, encoding] = file.br && /\bbr\b/.test(accept) ? [file.br, "br"] : file.gz && /\bgzip\b/.test(accept) ? [file.gz, "gzip"] : [file.raw, ""];
     const headers: Record<string, string> = { "Content-Type": file.type, "Cache-Control": cache, Vary: "Accept-Encoding" };
